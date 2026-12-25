@@ -1,6 +1,8 @@
 #include "jk02.h"
 #include <string.h>
 
+#if BMS_HAS_JK02
+
 enum { FRAME_SIZE = 300, REQUEST_SIZE = 20 };
 #if BMS_RX_SIZE < 300 || BMS_MAX_PROBES < 5
 #error "JK02 requires a 300-byte receive buffer and five probe slots"
@@ -24,8 +26,9 @@ static uint8_t sum8(const uint8_t *data, size_t length)
     return sum;
 }
 
-bms_error_t jk02_request(bms_request_t request, uint8_t *out, size_t size, size_t *written)
+static bms_error_t jk02_request(const bms_t *b, bms_request_t request, uint8_t *out, size_t size, size_t *written)
 {
+    (void)b;
     if (request != BMS_REQUEST_DEVICE_INFO && request != BMS_REQUEST_START_STREAM)
         return BMS_ERROR_UNSUPPORTED_REQUEST;
     if (!out || size < REQUEST_SIZE) return BMS_ERROR_INVALID_LENGTH;
@@ -103,7 +106,7 @@ static bms_error_t decode(bms_t *b)
     }
 }
 
-void jk02_feed(bms_t *b, const uint8_t *data, size_t length)
+static void jk02_feed(bms_t *b, const uint8_t *data, size_t length)
 {
     for (size_t i = 0; i < length; ++i) {
         if (b->used < sizeof header && data[i] != header[b->used]) {
@@ -142,3 +145,9 @@ void jk02_feed(bms_t *b, const uint8_t *data, size_t length)
         }
     }
 }
+
+const bms_driver_t jk02_driver = {
+    .process = jk02_feed,
+    .request = jk02_request,
+};
+#endif

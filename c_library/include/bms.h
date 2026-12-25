@@ -54,18 +54,21 @@ typedef struct {
     bool hardware_tested;
     bms_protocol_t protocol;
     uint8_t max_cells;
+    const struct bms_driver *driver;
 } bms_device_t;
 
 typedef struct {
     const bms_device_t *device;
-    struct {
-        uint8_t request_address, response_address, request_fill;
-    } a5_config;
+    /* Configuration survives reset. Receive state belongs to the active driver. */
+    union {
+        struct { uint8_t request_address, response_address, request_fill; } a5;
+    } config;
     uint8_t rx[BMS_RX_SIZE];
     size_t used;
-    struct {
-        uint8_t cells, probes, next_cell, next_probe, mode_code;
-    } daly;
+    union {
+        struct { uint8_t probes, next_cell, next_probe, mode_code; } daly;
+    } state;
+    uint8_t announced_cells;
     bms_capabilities_t valid, updated;
     uint32_t events, messages, invalid, checksum_errors, cycle_count, received;
     bms_message_t last_type;

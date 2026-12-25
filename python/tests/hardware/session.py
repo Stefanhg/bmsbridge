@@ -4,7 +4,18 @@ import math
 import tomllib
 from dataclasses import dataclass
 
-from bmsbridge import BMS, Event, MessageType, Request, list_bms
+from bmsbridge import BMS, MessageType, list_bms
+
+from .adapters import daly, jk
+
+
+BLE_ADAPTERS = {
+    "jk-bd6a32s15p": jk.acquire,
+    "jk-b2a8s30p": jk.acquire,
+    "daly-a5": daly.acquire,
+    "daly-d2": daly.acquire,
+    "daly-81": daly.acquire,
+}
 
 
 @dataclass(frozen=True)
@@ -47,6 +58,9 @@ def check_ble(config):
 async def acquire(target, client_factory):
     """Use one event loop for the whole BLE session, including disconnection."""
     bms, config = target.bms, target.ble
+    adapter = BLE_ADAPTERS.get(bms.device.id)
+    if target.protocol != "BLE" or adapter is None:
+        raise ValueError(f"No {target.protocol} adapter for {bms.device.id}")
     check_ble(config)
     bms.reset_recv_data()
     packets = asyncio.Queue()
@@ -54,7 +68,9 @@ async def acquire(target, client_factory):
     def received(_sender, data):
         packets.put_nowait(bytes(data))
 
-    async def request(client, kind, needed):
+    async def request(kind, needed, description):
+        nonlocal stage
+        stage = f"waiting for {description}"
         await client.write_gatt_char(config["write"], bms.get_request(kind),
                                      response=config.get("write_response", False))
         while needed:
@@ -72,30 +88,7 @@ async def acquire(target, client_factory):
                 stage = "subscribing to notifications"
                 await client.start_notify(config["notify"], received)
                 try:
-                    if bms.device.manufacturer == "Daly":
-                        sequence = [(Request.STATUS, MessageType.STATUS)]
-                        if bms.device.id != "daly-d2":
-                            sequence.append((Request.CAPACITY_REMAINING, MessageType.CAPACITY))
-                        if bms.device.id == "daly-a5":
-                            sequence.extend([
-                                (Request.COUNTS, MessageType.COUNTS),
-                                (Request.CELL_VOLTAGES, MessageType.CELL_VOLTAGES),
-                                (Request.TEMPERATURES, MessageType.TEMPERATURES),
-                            ])
-                        for kind, expected in sequence:
-                            if kind == Request.TEMPERATURES and bms.get_cell_temperature_count() == 0:
-                                continue
-                            stage = f"waiting for Daly {kind.name}"
-                            await request(client, kind, expected)
-                    else:
-                        stage = "waiting for device information"
-                        await request(client, Request.DEVICE_INFO, Event.DEVICE_INFO_UPDATED)
-                        reported = (bms.get_model() or "").rstrip().replace("_", "-")
-                        if reported.casefold() != bms.device.model.casefold():
-                            raise ValueError(f"Expected {bms.device.model}, device reported {reported!r}")
-                        stage = "waiting for settings and status"
-                        await request(client, Request.START_STREAM,
-                                      Event.SETTINGS_UPDATED | Event.MEASUREMENTS_UPDATED)
+                    await adapter(bms, request)
                 finally:
                     await client.stop_notify(config["notify"])
     except TimeoutError as exc:

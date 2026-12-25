@@ -1,6 +1,6 @@
 # BMSBridge API
 
-The [JK02_32S](docs/protocols/JK.md) and [Daly](docs/protocols/Daly.md)
+The [JK02_32S](protocols/JK.md) and [Daly](protocols/Daly.md)
 decoders share this API. Check capabilities before accessing optional fields. The standalone balancer profile
 is metadata only and reports `UNSUPPORTED_PROTOCOL` on processing.
 See [Architecture](ARCHITECTURE.md) for implementation details.
@@ -17,7 +17,7 @@ owns the connection and decides when to send requests or handle notifications.
 
 ### C library
 
-Include [bms.h](c_library/include/bms.h) and allocate a `bms_t` in your
+Include [bms.h](../c_library/include/bms.h) and allocate a `bms_t` in your
 application. Call `bms_init` once with a registered device ID. If it returns
 false, select another profile before processing data. Caller-owned instances
 can use static storage and require no heap allocation or destroy call.
@@ -86,8 +86,8 @@ void on_bytes(const uint8_t *data, size_t length)
 
 ### Python library
 
-The [BMS class](python/bmsbridge/bms.py) accepts a device ID or a registry
-entry. The [ctypes bindings](python/bmsbridge/_bindings.py) load the native
+The [BMS class](../python/bmsbridge/bms.py) accepts a device ID or a registry
+entry. The [ctypes bindings](../python/bmsbridge/_bindings.py) load the native
 library on first use and check its ABI version. Each Python instance holds
 an opaque handle to a C decoder. Python arranges for `bms_destroy` to release
 the native instance when the handle is collected.
@@ -244,11 +244,11 @@ query = bms.get_request(Request.CAPACITY_REMAINING)
 mode = a5.get_mode_code()  # None until a valid 0x93 reply
 ```
 
-C applications can include [bms_daly_a5.h](c_library/include/bms_daly_a5.h)
+C applications can include [bms_daly_a5.h](../c_library/include/bms_daly_a5.h)
 and call `bms_daly_a5_available`, `bms_daly_a5_configure` and
 `bms_daly_a5_get_mode_code`. These functions return false on other profiles.
 The mode code is the raw board-reported byte. The library makes no inference
-about output state or permission to charge or discharge. See [A5 addressing](docs/protocols/Daly.md#a5-addressing).
+about output state or permission to charge or discharge. See [A5 addressing](protocols/Daly.md#a5-addressing).
 
 ## Naming and indexing
 
@@ -398,7 +398,7 @@ Flags preserve neither order nor counts.
 | `get_model()`, `get_firmware_version()` | Device identification when reported. |
 
 For Daly, `Request.STATUS` builds an 8-byte Modbus read or 13-byte A5 query.
-See the [polling table](docs/protocols/Daly.md) for additional requests.
+See the [polling table](protocols/Daly.md) for additional requests.
 For JK, `Request.DEVICE_INFO` and `Request.START_STREAM` return 20 bytes.
 Python raises `ValueError` on request failure. In C supply a buffer and
 length pointer to `bms_get_request` and check for `BMS_ERROR_NONE`.

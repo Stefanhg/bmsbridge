@@ -1,27 +1,8 @@
 #include "bms.h"
-#include "jk02.h"
-#include "daly.h"
+#include "drivers/jk02.h"
+#include "drivers/daly.h"
 #include <string.h>
 
-#ifndef BMS_ENABLE_JK_BD6A32S15P
-#define BMS_ENABLE_JK_BD6A32S15P 1
-#endif
-#ifndef BMS_ENABLE_JK_B2A8S30P
-#define BMS_ENABLE_JK_B2A8S30P 1
-#endif
-#ifndef BMS_ENABLE_JK_B2A16S
-#define BMS_ENABLE_JK_B2A16S 1
-#endif
-
-#ifndef BMS_ENABLE_DALY_A5
-#define BMS_ENABLE_DALY_A5 1
-#endif
-#ifndef BMS_ENABLE_DALY_D2
-#define BMS_ENABLE_DALY_D2 1
-#endif
-#ifndef BMS_ENABLE_DALY_81
-#define BMS_ENABLE_DALY_81 1
-#endif
 #define DALY_FEATURES (BMS_CAP_PACK_VOLTAGE | BMS_CAP_CURRENT | BMS_CAP_SOC | \
                        BMS_CAP_CELL_VOLTAGES | BMS_CAP_TEMPERATURES | BMS_CAP_CAPACITY_REMAINING)
 
@@ -33,22 +14,22 @@
 
 static const bms_device_t devices[] = {
 #if BMS_ENABLE_JK_BD6A32S15P
-    {"jk-bd6a32s15p", "JK", "JK-BD6A32S15P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 32},
+    {"jk-bd6a32s15p", "JK", "JK-BD6A32S15P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 32, &jk02_driver},
 #endif
 #if BMS_ENABLE_JK_B2A8S30P
-    {"jk-b2a8s30p", "JK", "JK-B2A8S30P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 8},
+    {"jk-b2a8s30p", "JK", "JK-B2A8S30P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 8, &jk02_driver},
 #endif
 #if BMS_ENABLE_JK_B2A16S
-    {"jk-b2a16s", "JK", "JK-B2A16S", "balancer", BMS_CAP_CELL_VOLTAGES, false, BMS_PROTOCOL_NONE, 16},
+    {"jk-b2a16s", "JK", "JK-B2A16S", "balancer", BMS_CAP_CELL_VOLTAGES, false, BMS_PROTOCOL_NONE, 16, NULL},
 #endif
 #if BMS_ENABLE_DALY_A5
-    {"daly-a5", "Daly", "A5", "bms", DALY_FEATURES, false, BMS_PROTOCOL_DALY_A5, 48},
+    {"daly-a5", "Daly", "A5", "bms", DALY_FEATURES, false, BMS_PROTOCOL_DALY_A5, 48, &daly_driver},
 #endif
 #if BMS_ENABLE_DALY_D2
-    {"daly-d2", "Daly", "D2", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_D2, 32},
+    {"daly-d2", "Daly", "D2", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_D2, 32, &daly_driver},
 #endif
 #if BMS_ENABLE_DALY_81
-    {"daly-81", "Daly", "81", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_81, 48},
+    {"daly-81", "Daly", "81", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_81, 48, &daly_driver},
 #endif
     {0}
 };
@@ -71,10 +52,8 @@ bool bms_init(bms_t *bms, const char *id)
     for (size_t i = 0; i < bms_device_count(); ++i) {
         if (strcmp(devices[i].id, id) == 0) {
             bms->device = &devices[i];
-            if (bms->device->protocol == BMS_PROTOCOL_DALY_A5) {
-                bms->a5_config.request_address = 0x80;
-                bms->a5_config.response_address = 1;
-            }
+            const bms_driver_t *driver = bms->device->driver;
+            if (driver && driver->init) driver->init(bms);
             return true;
         }
     }
@@ -89,7 +68,7 @@ bool bms_supports(const bms_t *bms, bms_capabilities_t requested)
 
 void bms_reset_recv_data(bms_t *bms)
 {
-    if (bms) *bms = (bms_t){.device = bms->device, .a5_config = bms->a5_config};
+    if (bms) *bms = (bms_t){.device = bms->device, .config = bms->config};
 }
 
 bms_status_t bms_process(bms_t *bms, const uint8_t *payload, size_t length)
@@ -99,14 +78,12 @@ bms_status_t bms_process(bms_t *bms, const uint8_t *payload, size_t length)
     bms->events = 0;
     bms->updated = 0;
     bms->error = BMS_ERROR_NONE;
-    if (!bms->device || bms->device->protocol == BMS_PROTOCOL_NONE)
+    if (!bms->device || !bms->device->driver)
         bms->error = BMS_ERROR_UNSUPPORTED_PROTOCOL;
     else if (!payload && length)
         bms->error = BMS_ERROR_INVALID_LENGTH;
-    else if (bms->device->protocol == BMS_PROTOCOL_JK02_32S)
-        jk02_feed(bms, payload, length);
     else
-        daly_feed(bms, payload, length);
+        bms->device->driver->process(bms, payload, length);
 
     if (bms->events) return BMS_STATUS_UPDATED;
     return bms->error ? BMS_STATUS_INVALID : BMS_STATUS_INCOMPLETE;
@@ -117,11 +94,10 @@ bms_error_t bms_get_request(const bms_t *bms, bms_request_t request,
 {
     if (!written) return BMS_ERROR_INVALID_LENGTH;
     *written = 0;
-    if (!bms || !bms->device || bms->device->protocol == BMS_PROTOCOL_NONE)
+    if (!bms || !bms->device || !bms->device->driver)
         return BMS_ERROR_UNSUPPORTED_PROTOCOL;
-    if (bms->device->protocol == BMS_PROTOCOL_JK02_32S)
-        return jk02_request(request, buffer, capacity, written);
-    return daly_request(bms, request, buffer, capacity, written);
+    if (!bms->device->driver->request) return BMS_ERROR_UNSUPPORTED_REQUEST;
+    return bms->device->driver->request(bms, request, buffer, capacity, written);
 }
 
 bool bms_has_data(const bms_t *bms)
@@ -165,8 +141,8 @@ GET_VALUE(capacity_remaining, capacity_remaining, BMS_CAP_CAPACITY_REMAINING, fl
 /* A5 announces its cell count before the cell voltage pages arrive. */
 bool bms_get_cell_count(const bms_t *bms, uint8_t *out)
 {
-    if (!bms || !out || (!bms->cell_count && !bms->daly.cells)) return false;
-    *out = bms->cell_count ? bms->cell_count : bms->daly.cells;
+    if (!bms || !out || (!bms->cell_count && !bms->announced_cells)) return false;
+    *out = bms->cell_count ? bms->cell_count : bms->announced_cells;
     return true;
 }
 GET_VALUE(cell_temperature_count, probe_count, BMS_CAP_TEMPERATURES, uint8_t)
@@ -205,7 +181,7 @@ const char *bms_get_firmware_version(const bms_t *bms)
 #ifdef BMS_HOST
 #include <stdlib.h>
 
-uint32_t bms_get_abi_version(void) { return 2; }
+uint32_t bms_get_abi_version(void) { return 3; }
 
 bms_t *bms_create(const char *id)
 {

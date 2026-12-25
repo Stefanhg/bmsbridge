@@ -52,7 +52,7 @@ identity is inferred from these frames.
 ## A5 addressing
 
 The defaults are request address `0x80`, reply address `0x01` and zero fill.
-Use the [product extension](../../API.md#product-specific-apis) for other links.
+Use the [product extension](../API.md#product-specific-apis) for other links.
 For BatMON-style wired addressing choose request `0x3f + board`, response
 `board` and fill `0xaa` for boards 1 through 16. The decoder accepts request
 addresses 0x40–0x4f or 0x80 and response addresses 1–16. It rejects echoes

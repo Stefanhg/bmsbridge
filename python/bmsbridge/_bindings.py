@@ -26,7 +26,7 @@ def _library():
         fn.argtypes = list(args)
         fn.restype = result
 
-    if not hasattr(lib, "bms_get_abi_version") or lib.bms_get_abi_version() != 2:
+    if not hasattr(lib, "bms_get_abi_version") or lib.bms_get_abi_version() != 3:
         raise RuntimeError("Incompatible BMS library. Rebuild with pio run.")
     bind("device_count", ct.c_size_t)
     bind("device_at", ct.POINTER(_Device), ct.c_size_t)
@@ -37,9 +37,10 @@ def _library():
     bind("was_updated", ct.c_bool, handle, ct.c_uint64)
     bind("received_message", ct.c_bool, handle, ct.c_int)
     bind("get_cycle_count", ct.c_bool, handle, ct.POINTER(ct.c_uint32))
-    bind("daly_a5_available", ct.c_bool, handle)
-    bind("daly_a5_configure", ct.c_bool, handle, ct.c_uint8, ct.c_uint8, ct.c_uint8)
-    bind("daly_a5_get_mode_code", ct.c_bool, handle, ct.POINTER(ct.c_uint8))
+    if hasattr(lib, "bms_daly_a5_available"):
+        bind("daly_a5_available", ct.c_bool, handle)
+        bind("daly_a5_configure", ct.c_bool, handle, ct.c_uint8, ct.c_uint8, ct.c_uint8)
+        bind("daly_a5_get_mode_code", ct.c_bool, handle, ct.POINTER(ct.c_uint8))
     bind("process", ct.c_int, handle, ct.c_char_p, ct.c_size_t)
     bind("reset_recv_data", None, handle)
     bind("has_data", ct.c_bool, handle)

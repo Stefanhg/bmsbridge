@@ -2,8 +2,8 @@
 
 ## What works today
 
-JK02_32S is tested with [captured and synthetic data](docs/protocols/JK.md).
-[Daly A5, D2 and 81](docs/protocols/Daly.md) use reference frames and simulated BLE sessions.
+JK02_32S is tested with [captured and synthetic data](protocols/JK.md).
+[Daly A5, D2 and 81](protocols/Daly.md) use reference frames and simulated BLE sessions.
 No physical device has been verified here. The standalone balancer is
 metadata only. The current hardware-tested
 flag is model-wide and false for every entry. Keep it false until verification
@@ -35,4 +35,4 @@ history must retain it themselves.
 
 A model may have several firmware layouts. A successful BLE/GATT check
 does not establish UART, RS485, CAN or I2C behavior. Record each combination
-separately in the [support index](README.md#supported-bms).
+separately in the [support index](../README.md#supported-bms).

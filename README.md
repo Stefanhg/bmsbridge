@@ -158,7 +158,7 @@ call supplied a fresh reading. Cell indices start at zero.
 
 ### C · Handle incoming bytes
 
-Compile [bms.c](c_library/src/bms.c), [jk02.c](c_library/src/jk02.c) and [daly.c](c_library/src/daly.c)
+Compile [bms.c](c_library/src/bms.c), [jk02.c](c_library/src/drivers/jk02.c) and [daly.c](c_library/src/drivers/daly.c)
 with `c_library/include` on your include path. Call `start_bms()` once,
 then call `received()` for each chunk from your reader.
 
@@ -209,17 +209,24 @@ incompatible checks. Review the skip reasons before recording a result.
 
 | Guide | What it covers |
 | --- | --- |
-| [Public API](API.md) | Device selection, capabilities, units and [message events](API.md#last-message-and-events) |
-| [Product extensions](API.md#product-specific-apis) | Local A5 board addressing and raw mode codes |
+| [Public API](docs/API.md) | Device selection, capabilities, units and [message events](docs/API.md#last-message-and-events) |
+| [Product extensions](docs/API.md#product-specific-apis) | Local A5 board addressing and raw mode codes |
 | [Third-party inventory](THIRD_PARTY.md) | Fixture origins, revisions, changes and notices |
-| [Architecture](ARCHITECTURE.md) | Shared C core, Python bindings and fixed-product builds |
+| [Architecture](docs/ARCHITECTURE.md) | Shared C core, Python bindings and fixed-product builds |
 | [Daly protocols](docs/protocols/Daly.md) | Selecting A5, D2 or 81 and polling each profile |
 | [JK02 protocol](docs/protocols/JK.md) | Requests, frame layout and capture sources |
-| [Adding a driver](DRIVER.md) | Registering a model and supplying capture tests |
+| [Adding a driver](docs/DRIVER.md) | Registering a model and supplying capture tests |
 | [Testing](docs/testing.md) | Offline tests, BLE discovery and hardware approval |
-| [Limitations](LIMITATIONS.md) | Memory use, platform support and verification boundaries |
+| [Limitations](docs/LIMITATIONS.md) | Memory use, platform support and verification boundaries |
+| [Changelog](CHANGELOG.md) | Release history and native ABI changes |
 | [Backlog](TODO.md) | Planned features and open decisions |
 | [Reference review](docs/design/reference-review.md) | How the upstream projects informed the design |
+
+## License
+
+Original bmsbridge code and documentation are available under the [MIT License](LICENSE).
+Third-party test data retains its upstream terms. See [Third-party notices](THIRD_PARTY.md)
+for sources, modifications and licenses.
 
 ## Credits
 

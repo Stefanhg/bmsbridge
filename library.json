@@ -2,12 +2,13 @@
   "name": "bmsbridge",
   "version": "0.1.0",
   "description": "A transport-independent Python/C library for decoding battery management system (BMS) protocols and reading measurements through a common API.",
+  "license": "MIT",
   "keywords": ["bms", "battery", "battery management system", "protocol", "decoder"],
   "build": {
     "srcDir": "c_library/src",
     "includeDir": "c_library/include"
   },
   "export": {
-    "include": ["c_library/src", "c_library/include", "library.json", "CMakeLists.txt", "README.md"]
+    "include": ["c_library/src", "c_library/include", "library.json", "CMakeLists.txt", "README.md", "LICENSE"]
   }
 }

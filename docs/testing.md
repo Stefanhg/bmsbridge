@@ -133,7 +133,7 @@ This mode prints decoded readings instead of raw data. It still performs no writ
    addressing and direction handling. For CAN include identifiers and frame format.
 3. Compare decoded values, units and current direction against independent
    readings. Record which operations passed, failed or remain untested.
-4. Save representative captures for [regression tests](../DRIVER.md#capture-tests).
+4. Save representative captures for [regression tests](DRIVER.md#capture-tests).
 5. Add a row to the [support index](../README.md#supported-bms) for this
    combination. Keep unit tests and hardware results separate. Link detailed
    results from the row if only part of the interface has been exercised.

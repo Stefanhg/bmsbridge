@@ -21,6 +21,7 @@ class DalyA5:
 
 
 def product_for(instance):
-    if _bindings._library().bms_daly_a5_available(instance):
+    available = getattr(_bindings._library(), "bms_daly_a5_available", None)
+    if available and available(instance):
         return DalyA5(instance)
     return None

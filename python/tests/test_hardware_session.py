@@ -96,3 +96,12 @@ def test_timeout_after_successful_session(config):
     assert not target.bms.has_data()
     assert target.bms.get_voltage() is None
     assert target.bms.get_message_count() == 0
+
+
+def test_unregistered_profile_never_connects(config, monkeypatch):
+    from hardware.session import BLE_ADAPTERS
+
+    target = load_target(config)
+    monkeypatch.delitem(BLE_ADAPTERS, target.bms.device.id)
+    with pytest.raises(ValueError, match="No BLE adapter"):
+        asyncio.run(acquire(target, lambda *a, **kw: pytest.fail("unexpected connection")))

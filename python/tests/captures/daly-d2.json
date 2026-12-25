@@ -1,4 +1,8 @@
 {
+  "source": "patman15/aiobmsble, tests/bms/test_daly_bms.py at 4810c260021fe582ce07bf35c7751e7034ad279f",
+  "copyright": "Copyright (c) 2024-present Patrick Loschmidt",
+  "license": "Apache-2.0 (LICENSE.aiobmsble)",
+  "changes": "bmsbridge converted response bytes to hex and added scaled reference readings.",
   "device": "daly-d2",
   "scale": {
     "cell_voltage": 0.001,

@@ -1,4 +1,8 @@
 {
+  "source": "fl4p/batmon-ha, bmslib/test/data/ at b38401ef96c587e2c233d6bf30f3ada8a4b6b8a0",
+  "copyright": "Copyright (c) 2024 Fabian Schlieper",
+  "license": "MIT (LICENSE.batmon)",
+  "changes": "bmsbridge wrapped STATUS_DSG_ON and STATUS_DSG_OFF from daly_fixtures.py in A5 frames and calculated checksums.",
   "device": "daly-a5",
   "scale": {
     "capacity_remaining": 0.001

@@ -60,5 +60,21 @@ millivolts followed by signed current in milliamps. It is not a JK frame.
 
 Each complete-frame case runs as a single chunk, 20-byte chunks and individual
 bytes. Keep multipart sequences in dedicated tests. Record any upstream fixture
-source, revision and modifications in [THIRD_PARTY.md](THIRD_PARTY.md).
+source, revision and modifications in [THIRD_PARTY.md](../THIRD_PARTY.md).
 Add profile-specific operations through [product extensions](API.md#product-specific-apis).
+
+## Registering an implementation
+
+1. Put the decoder and its header in [drivers](../c_library/src/drivers/).
+   Declare a constant `bms_driver_t` with a required `process` callback. Supply
+   `init` and `request` only when needed. Reuse an existing driver for compatible profiles.
+2. Add the profile switch and any shared driver condition to [driver.h](../c_library/src/driver.h).
+   Guard the implementation and registry entry with the corresponding switches.
+   Register the driver pointer in [bms.c](../c_library/src/bms.c).
+3. Add a new C source and profile option to [CMakeLists.txt](../CMakeLists.txt).
+   PlatformIO discovers sources under `c_library/src` recursively.
+4. Put any additional per-instance fields in the appropriate state or configuration
+   union. Follow the [ABI policy](ARCHITECTURE.md#versioning-and-extensions).
+5. For BLE testing, add a sequence under [adapters](../python/tests/hardware/adapters/)
+   and register the supported IDs in [session.py](../python/tests/hardware/session.py).
+   Other profiles skip live acquisition before connecting. Keep transport code out of the decoder.

@@ -1,4 +1,8 @@
 {
+  "source": "fl4p/batmon-ha, bmslib/test/data/ at b38401ef96c587e2c233d6bf30f3ada8a4b6b8a0",
+  "copyright": "Copyright (c) 2024 Fabian Schlieper",
+  "license": "MIT (LICENSE.batmon)",
+  "changes": "bmsbridge converted the .bin files named by each case to hex and added scaled reference readings.",
   "device": "jk-bd6a32s15p",
   "scale": {
     "capacity": 0.001,

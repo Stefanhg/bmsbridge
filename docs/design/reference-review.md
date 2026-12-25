@@ -1,7 +1,7 @@
 # Choosing BMS references
 
 Based on a static review of the four local snapshots in `temp/` against
-[API.md](../../API.md) and [README.md](../../README.md). No drivers were run
+[API.md](../API.md) and [README.md](../../README.md). No drivers were run
 or verified on hardware. Paths below are relative to each upstream project.
 
 **Keep two everyday references, BatMON and aiobmsble.** Consult BSC for specific
@@ -25,3 +25,6 @@ the handle pattern. None needs to become a runtime dependency.
 If the Arduino test sketch's wired interfaces are the immediate priority, start
 with **BatMON and BSC** and defer aiobmsble until BLE work begins. For CAN,
 first identify a specific BMS-side protocol and obtain matching frames.
+
+See the [integration review archive](integration-review.md) for the original
+Daly adapter comparison, current direction and addressing research.

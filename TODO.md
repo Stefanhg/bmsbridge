@@ -23,3 +23,13 @@
 - [ ] Run the GATT example on hardware. Compare decoded values against independent readings and document firmware, tester and tested operations.
 - [ ] Add separate barebones UART, RS485 and CAN integrations as devices become available. Verify framing, addressing and request behavior on each path.
 - [ ] Replace the model-wide tested flag with records keyed by model, firmware, protocol variant, transport and library version. Filter results by the actual verification scope.
+
+## Integration follow-up
+
+- [ ] Verify Daly current direction at idle, charge and discharge, and compare SOC with the display for each profile.
+- [ ] Check reported temperature and voltage extrema against independent captures.
+- [ ] Expand fixture coverage with attributed captures and test stale pages and reconnects.
+- [ ] Compare experimental BatMON, aiobmsble, BSC and ESP32 monitor adapters with their existing decoders on identical inputs.
+- [ ] Evaluate JBD/Xiaoxiang, JK02 24S, JK UART, JK PB RS485 and JK04.
+- [ ] Build Python wheels and test imports in clean environments.
+- [ ] Consider ESP-IDF component registration at low priority.

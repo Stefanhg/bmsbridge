@@ -6,11 +6,11 @@ defines observable behavior in both languages.
 
 ## Current implementation
 
-- [bms.h](c_library/include/bms.h) defines a device descriptor and a
-  caller-owned instance. [bms.c](c_library/src/bms.c) resolves a stable ID to a static read-only
+- [bms.h](../c_library/include/bms.h) defines a device descriptor and a
+  caller-owned instance. [bms.c](../c_library/src/bms.c) resolves a stable ID to a static read-only
   registry entry containing a 64-bit capability mask. No heap allocation is required.
-- [The Python wrapper](python/bmsbridge/bms.py) owns the corresponding C
-  instance. [Bindings](python/bmsbridge/_bindings.py) load the library on first use.
+- [The Python wrapper](../python/bmsbridge/bms.py) owns the corresponding C
+  instance. [Bindings](../python/bmsbridge/_bindings.py) load the library on first use.
   Keep `__init__.py` limited to public imports.
 - Keep bit assignments stable. Update ctypes declarations alongside C
   structure changes and rebuild the shared library before using the wrapper.
@@ -18,7 +18,7 @@ defines observable behavior in both languages.
 ## Scope and binding boundary
 
 Share the device registry, capabilities and protocol implementation in C.
-Python may expose idiomatic types and helpers. Python uses an opaque instance handle and checks ABI version 2. Native
+Python may expose idiomatic types and helpers. Python uses an opaque instance handle and checks ABI version 3. Native
 builds define `BMS_HOST` to pair `bms_create` with `bms_destroy` in C. Embedded callers
 retain caller-owned storage. See [memory constraints](LIMITATIONS.md).
 
@@ -38,7 +38,7 @@ balancer. Only the BMS models have a decoder. Python reads the C registry
 directly. A product can hard-code an ID with the standard library or
 compile out unwanted entries. For example, to keep only JK-BD6A32S15P,
 append the following definitions to the native environment's existing
-`build_flags` in [platformio.ini](platformio.ini).
+`build_flags` in [platformio.ini](../platformio.ini).
 
 ```ini
 build_flags =
@@ -51,9 +51,30 @@ build_flags =
 ```
 
 Each model defaults to enabled. The remaining switch is
-`BMS_ENABLE_JK_BD6A32S15P`. These switches currently remove metadata only.
+`BMS_ENABLE_JK_BD6A32S15P`. Set a switch to 0 in all C translation units to omit its registry entry.
+Disabling both JK02 models excludes the JK02 driver. Disable all Daly profiles
+to exclude Daly entirely. A5 and its product extension can be excluded separately
+from the shared D2/81 Modbus implementation. D2 and 81 share decoding code.
+The public instance size stays fixed across builds.
+
+CMake accepts the same names as options, for example
+`cmake -S . -B build -DBMS_ENABLE_DALY_A5=OFF`.
+Only call A5 extension functions from builds that include A5.
 Run `pio run` after changing the flags. Restore the default model set
 before running the full registry tests.
+Use `python scripts/check_profiles.py` with GCC and nm to verify each single-profile build in isolation.
+
+## Driver selection and storage
+
+Each registry entry points to an immutable [driver](../c_library/src/driver.h).
+A driver provides a receive function and optional initialization and request
+functions. Profiles without a driver return `UNSUPPORTED_PROTOCOL`.
+The core dispatches through the selected entry for the lifetime of the instance.
+
+Each battery has its own configuration union and receive-state union. Only the
+selected driver uses those slots. JK02 needs no extra state. A5 keeps addressing
+in configuration and multipart counters in receive state. Reset preserves
+configuration and clears the receive state, including any announced cell count.
 
 ## Decoder pipeline
 
@@ -90,7 +111,7 @@ Document the frame layout and supported variants under
 `docs/protocols/`. Register the descriptor, implement framing,
 decoding and optional request generation, then supply captured test frames.
 Keep vendor offsets and checksum rules in the driver. See the
-[reference review](docs/design/reference-review.md) for candidates.
+[reference review](design/reference-review.md) for candidates.
 
 ## Verification
 
@@ -109,7 +130,7 @@ The initial 0.x releases are pre-stable. Keep existing capability bit numbers
 and message IDs stable. Document public API changes in the relevant guide.
 When changing the native layout or required binding symbols, bump the ABI
 version in C and the corresponding Python check together. Recompile C consumers
-with matching headers. ABI 2 adds cycle counts, received-message tracking and
+with matching headers. ABI 3 introduces driver pointers and shared per-driver storage. ABI 2 added cycle counts, received-message tracking and
 A5 configuration. The descriptor pointer remains owned by the registry.
 
 Use an optional product-specific C header and a Python extension in

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(bmsbridge VERSION 0.1.0 LANGUAGES C)
 
-add_library(bmsbridge STATIC c_library/src/bms.c c_library/src/daly.c c_library/src/jk02.c)
+add_library(bmsbridge STATIC c_library/src/bms.c c_library/src/drivers/daly.c c_library/src/drivers/jk02.c)
 add_library(bmsbridge::bmsbridge ALIAS bmsbridge)
 target_include_directories(bmsbridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/c_library/include")
 target_compile_features(bmsbridge PUBLIC c_std_99)
@@ -19,3 +19,11 @@ if(BMSBRIDGE_BUILD_TESTS)
         add_test(NAME consumer_${language} COMMAND consumer_${language})
     endforeach()
 endif()
+
+# Use the same profile switches as direct C and PlatformIO builds.
+foreach(profile JK_BD6A32S15P JK_B2A8S30P JK_B2A16S DALY_A5 DALY_D2 DALY_81)
+    option(BMS_ENABLE_${profile} "Include ${profile} in the registry" ON)
+    if(NOT BMS_ENABLE_${profile})
+        target_compile_definitions(bmsbridge PRIVATE BMS_ENABLE_${profile}=0)
+    endif()
+endforeach()

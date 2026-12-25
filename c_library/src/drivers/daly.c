@@ -2,6 +2,10 @@
 #include "bms_daly_a5.h"
 #include <string.h>
 
+#if BMS_HAS_DALY
+
+#define BMS_HAS_MODBUS (BMS_ENABLE_DALY_D2 || BMS_ENABLE_DALY_81)
+
 enum { A5_SIZE = 13 };
 
 static uint16_t be16(const uint8_t *p)
@@ -9,6 +13,7 @@ static uint16_t be16(const uint8_t *p)
     return ((uint16_t)p[0] << 8) | p[1];
 }
 
+#if BMS_ENABLE_DALY_A5
 static uint8_t sum8(const uint8_t *p)
 {
     uint8_t sum = 0;
@@ -16,6 +21,9 @@ static uint8_t sum8(const uint8_t *p)
     return sum;
 }
 
+#endif
+
+#if BMS_HAS_MODBUS
 static uint16_t crc16(const uint8_t *p, size_t size)
 {
     uint16_t crc = 0xffff;
@@ -25,6 +33,17 @@ static uint16_t crc16(const uint8_t *p, size_t size)
             crc = (crc >> 1) ^ ((crc & 1) ? 0xa001 : 0);
     }
     return crc;
+}
+
+#endif
+
+#if BMS_ENABLE_DALY_A5
+static void daly_init(bms_t *b)
+{
+    if (b->device->protocol == BMS_PROTOCOL_DALY_A5) {
+        b->config.a5.request_address = 0x80;
+        b->config.a5.response_address = 1;
+    }
 }
 
 bool bms_daly_a5_available(const bms_t *b)
@@ -40,9 +59,9 @@ bool bms_daly_a5_configure(bms_t *b, uint8_t request_address,
         return false;
     /* A change of address may select another battery. Discard its predecessor's data. */
     bms_reset_recv_data(b);
-    b->a5_config.request_address = request_address;
-    b->a5_config.response_address = response_address;
-    b->a5_config.request_fill = request_fill;
+    b->config.a5.request_address = request_address;
+    b->config.a5.response_address = response_address;
+    b->config.a5.request_fill = request_fill;
     return true;
 }
 
@@ -50,14 +69,17 @@ bool bms_daly_a5_get_mode_code(const bms_t *b, uint8_t *out)
 {
     if (!out || !bms_daly_a5_available(b) || !(b->valid & BMS_CAP_CAPACITY_REMAINING))
         return false;
-    *out = b->daly.mode_code;
+    *out = b->state.daly.mode_code;
     return true;
 }
 
-bms_error_t daly_request(const bms_t *b, bms_request_t request,
-                         uint8_t *out, size_t size, size_t *written)
+#endif
+
+static bms_error_t daly_request(const bms_t *b, bms_request_t request,
+                                uint8_t *out, size_t size, size_t *written)
 {
     bms_protocol_t protocol = b->device->protocol;
+#if BMS_ENABLE_DALY_A5
     if (protocol == BMS_PROTOCOL_DALY_A5) {
         uint8_t command;
         switch (request) {
@@ -69,12 +91,16 @@ bms_error_t daly_request(const bms_t *b, bms_request_t request,
         default: return BMS_ERROR_UNSUPPORTED_REQUEST;
         }
         if (!out || size < A5_SIZE) return BMS_ERROR_INVALID_LENGTH;
-        uint8_t frame[A5_SIZE] = {0xa5, b->a5_config.request_address, command, 8};
-        memset(frame + 4, b->a5_config.request_fill, 8);
+        uint8_t frame[A5_SIZE] = {0xa5, b->config.a5.request_address, command, 8};
+        memset(frame + 4, b->config.a5.request_fill, 8);
         frame[12] = sum8(frame);
         memcpy(out, frame, sizeof frame);
         *written = sizeof frame;
-    } else {
+        return BMS_ERROR_NONE;
+    }
+#endif
+#if BMS_HAS_MODBUS
+    {
         const bool newer = protocol == BMS_PROTOCOL_DALY_81;
         if (!newer && protocol != BMS_PROTOCOL_DALY_D2) return BMS_ERROR_UNSUPPORTED_PROTOCOL;
         if (request != BMS_REQUEST_STATUS && !(newer && request == BMS_REQUEST_CAPACITY_REMAINING))
@@ -88,8 +114,11 @@ bms_error_t daly_request(const bms_t *b, bms_request_t request,
         frame[7] = (uint8_t)(crc >> 8);
         memcpy(out, frame, sizeof frame);
         *written = sizeof frame;
+        return BMS_ERROR_NONE;
     }
-    return BMS_ERROR_NONE;
+#else
+    return BMS_ERROR_UNSUPPORTED_PROTOCOL;
+#endif
 }
 
 static void publish(bms_t *b, bms_message_t type, bms_capabilities_t fields)
@@ -104,6 +133,10 @@ static void publish(bms_t *b, bms_message_t type, bms_capabilities_t fields)
 
 #define TOTALS (BMS_CAP_PACK_VOLTAGE | BMS_CAP_CURRENT | BMS_CAP_SOC)
 
+#if BMS_HAS_MODBUS
+#if BMS_RX_SIZE < 135 || BMS_MAX_CELLS < 48 || BMS_MAX_PROBES < 8
+#error "Insufficient buffer or measurement storage for Daly Modbus"
+#endif
 static bms_error_t modbus(bms_t *b, const uint8_t *p)
 {
     const bool newer = b->device->protocol == BMS_PROTOCOL_DALY_81;
@@ -140,19 +173,22 @@ static bms_error_t modbus(bms_t *b, const uint8_t *p)
     return BMS_ERROR_NONE;
 }
 
+#endif
+
+#if BMS_ENABLE_DALY_A5
 /* A5 consumes 13 bytes at a time. Stage the two multipart datasets in the
  * unused tail of the same instance's RX buffer until all pages arrive. */
 #if BMS_MAX_CELLS < 48 || BMS_MAX_PROBES < 16
 #error "Daly profiles require 48 cell slots and 16 probe slots"
 #endif
-#if BMS_RX_SIZE < 135 || BMS_RX_SIZE < 13 + 2 * BMS_MAX_CELLS + BMS_MAX_PROBES
+#if BMS_RX_SIZE < 13 + 2 * BMS_MAX_CELLS + BMS_MAX_PROBES
 #error "Receive buffer too small for Daly frames"
 #endif
 static bms_error_t page(bms_t *b, const uint8_t *p, bool cells)
 {
-    unsigned count = cells ? b->daly.cells : b->daly.probes;
+    unsigned count = cells ? b->announced_cells : b->state.daly.probes;
     unsigned per_page = cells ? 3 : 7;
-    uint8_t *next = cells ? &b->daly.next_cell : &b->daly.next_probe;
+    uint8_t *next = cells ? &b->state.daly.next_cell : &b->state.daly.next_probe;
     uint8_t *stage = b->rx + A5_SIZE + (cells ? 0 : 2 * BMS_MAX_CELLS);
     if (p[0] == 1) *next = 1;
     if (!count || !*next || p[0] != *next) {
@@ -195,26 +231,26 @@ static bms_error_t classic(bms_t *b, const uint8_t *p)
         publish(b, BMS_MESSAGE_STATUS, TOTALS);
         break;
     case 0x93:
-        b->daly.mode_code = p[0];
+        b->state.daly.mode_code = p[0];
         b->capacity_remaining = (((uint32_t)be16(p + 4) << 16) | be16(p + 6)) / 1000.0f;
         publish(b, BMS_MESSAGE_CAPACITY, BMS_CAP_CAPACITY_REMAINING);
         break;
     case 0x94:
         if (!p[0] || p[0] > BMS_MAX_CELLS || p[1] > BMS_MAX_PROBES)
             return BMS_ERROR_INVALID_VALUE;
-        if (p[0] != b->daly.cells) {
+        if (p[0] != b->announced_cells) {
             b->cell_count = 0;
             b->valid &= ~BMS_CAP_CELL_VOLTAGES;
             b->updated &= ~BMS_CAP_CELL_VOLTAGES;
         }
-        if (p[1] != b->daly.probes) {
+        if (p[1] != b->state.daly.probes) {
             b->probe_count = 0;
             b->valid &= ~BMS_CAP_TEMPERATURES;
             b->updated &= ~BMS_CAP_TEMPERATURES;
         }
-        b->daly.cells = p[0];
-        b->daly.probes = p[1];
-        b->daly.next_cell = b->daly.next_probe = 0;
+        b->announced_cells = p[0];
+        b->state.daly.probes = p[1];
+        b->state.daly.next_cell = b->state.daly.next_probe = 0;
         publish(b, BMS_MESSAGE_COUNTS, p[1] ? 0 : BMS_CAP_TEMPERATURES);
         break;
     case 0x95: return page(b, p, true);
@@ -224,15 +260,50 @@ static bms_error_t classic(bms_t *b, const uint8_t *p)
     return BMS_ERROR_NONE;
 }
 
+#endif
+
 static void reject(bms_t *b, bms_error_t error)
 {
     b->error = error;
     ++b->invalid;
     if (error == BMS_ERROR_INVALID_CHECKSUM) ++b->checksum_errors;
-    b->daly.next_cell = b->daly.next_probe = 0;
+#if BMS_ENABLE_DALY_A5
+    b->state.daly.next_cell = b->state.daly.next_probe = 0;
+#endif
 }
 
-void daly_feed(bms_t *b, const uint8_t *data, size_t length)
+/* Return false only on checksum failure so the caller can resynchronize. */
+static bool accept_frame(bms_t *b, size_t size)
+{
+    const uint8_t *f = b->rx;
+    bms_error_t error;
+#if BMS_ENABLE_DALY_A5
+    if (b->device->protocol == BMS_PROTOCOL_DALY_A5) {
+        if (sum8(f) != f[12]) return false;
+        if (f[1] != b->config.a5.response_address) {
+            /* Consume the entire echo or foreign reply, including embedded A5 bytes. */
+            b->error = BMS_ERROR_INVALID_HEADER;
+            return true;
+        }
+        error = classic(b, f + 4);
+    } else
+#endif
+    {
+#if BMS_HAS_MODBUS
+        if (crc16(f, size - 2) != (uint16_t)(f[size - 2] | ((uint16_t)f[size - 1] << 8)))
+            return false;
+        error = modbus(b, f + 3);
+#else
+        (void)size;
+        error = BMS_ERROR_UNSUPPORTED_PROTOCOL;
+#endif
+    }
+    if (error) reject(b, error);
+    else ++b->messages;
+    return true;
+}
+
+static void daly_feed(bms_t *b, const uint8_t *data, size_t length)
 {
     bool a5 = b->device->protocol == BMS_PROTOCOL_DALY_A5;
     bool d2 = b->device->protocol == BMS_PROTOCOL_DALY_D2;
@@ -253,17 +324,7 @@ void daly_feed(bms_t *b, const uint8_t *data, size_t length)
             } else {
                 if (!a5) size = 5u + f[2];
                 if (b->used < size) break;
-                bool valid = a5 ? sum8(f) == f[12] :
-                    crc16(f, size - 2) == (uint16_t)(f[size - 2] | ((uint16_t)f[size - 1] << 8));
-                if (valid) {
-                    if (a5 && f[1] != b->a5_config.response_address) {
-                        /* Consume the whole echo or foreign reply, including embedded A5 bytes. */
-                        b->error = BMS_ERROR_INVALID_HEADER;
-                    } else {
-                        bms_error_t error = a5 ? classic(b, f + 4) : modbus(b, f + 3);
-                        if (error) reject(b, error);
-                        else ++b->messages;
-                    }
+                if (accept_frame(b, size)) {
                     b->used -= size;
                     memmove(f, f + size, b->used);
                     continue;
@@ -276,3 +337,12 @@ void daly_feed(bms_t *b, const uint8_t *data, size_t length)
         }
     }
 }
+
+const bms_driver_t daly_driver = {
+#if BMS_ENABLE_DALY_A5
+    .init = daly_init,
+#endif
+    .process = daly_feed,
+    .request = daly_request,
+};
+#endif
