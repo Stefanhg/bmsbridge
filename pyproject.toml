@@ -1,0 +1,21 @@
+[project]
+name = "bmsbridge"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+hardware = [
+    "bleak>=1,<4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+pythonpath = ["python", "python/tests"]
+markers = [
+    "hardware: exercises a physical device using the configured transport",
+    "requires(capability): hardware feature required for a live test",
+]

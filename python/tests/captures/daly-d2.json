@@ -1,0 +1,38 @@
+{
+  "device": "daly-d2",
+  "scale": {
+    "cell_voltage": 0.001,
+    "cell_temperature_probe": 1,
+    "voltage": 0.1,
+    "current": 0.1,
+    "soc": 0.1,
+    "capacity_remaining": 0.1,
+    "cycle_count": 1
+  },
+  "cases": [
+    {
+      "name": "aiobmsble_status",
+      "hex": "d2 03 7c 10 1f 10 29 10 33 10 3d 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3c 00 3d 00 3e 00 3f 00 00 00 00 00 00 00 00 00 8c 75 4e 03 84 10 3d 10 1f 00 00 00 00 00 00 0d 80 00 04 00 04 00 39 00 01 00 00 00 01 10 2e 01 41 00 2a 00 00 00 00 00 00 00 00 a0 df",
+      "raw": {
+        "voltage": 140,
+        "current": 30,
+        "soc": 900,
+        "capacity_remaining": 3456,
+        "cell_voltage": [
+          4127,
+          4137,
+          4147,
+          4157
+        ],
+        "cell_temperature_probe": [
+          20,
+          21,
+          22,
+          23
+        ],
+        "cycle_count": 57
+      },
+      "statistics": false
+    }
+  ]
+}

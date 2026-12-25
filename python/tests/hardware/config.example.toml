@@ -1,0 +1,14 @@
+# Copy to config.toml. Select a manufacturer and model from list_bms().
+bms = "JK"
+model = "JK-BD6A32S15P"
+protocol = "BLE"
+timeout_seconds = 20
+
+# From the repository root, discover these values with
+# uv run --group hardware python python/tests/hardware/discover.py
+[ble]
+address = ""  # Windows or Linux BLE address, e.g. AA:BB:CC:DD:EE:FF
+# Use integer GATT handles instead of UUID strings for duplicate characteristics.
+notify = "0000ffe1-0000-1000-8000-00805f9b34fb"
+write = "0000ffe1-0000-1000-8000-00805f9b34fb"
+write_response = false

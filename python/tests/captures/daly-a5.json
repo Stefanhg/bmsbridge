@@ -1,0 +1,22 @@
+{
+  "device": "daly-a5",
+  "scale": {
+    "capacity_remaining": 0.001
+  },
+  "cases": [
+    {
+      "name": "batmon_dsg_on_synthetic_envelope",
+      "hex": "a5 01 93 08 01 01 01 ca 00 03 dd 38 26",
+      "raw": {
+        "capacity_remaining": 253240
+      }
+    },
+    {
+      "name": "batmon_dsg_off_synthetic_envelope",
+      "hex": "a5 01 93 08 01 01 01 5d 00 03 da 2c aa",
+      "raw": {
+        "capacity_remaining": 252460
+      }
+    }
+  ]
+}

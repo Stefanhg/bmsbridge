@@ -1,0 +1,9 @@
+/.pio/
+__pycache__/
+/.venv/
+.pytest_cache/
+/python/tests/hardware/config.toml
+/temp
+
+/build/
+/.vscode
