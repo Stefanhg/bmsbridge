@@ -1,0 +1,6 @@
+/* Switch, device ID, manufacturer, model, category, protocol, max cells, capabilities, coverage. */
+BMS_PROFILE(JK_BD6A32S15P, "jk-bd6a32s15p", "JK", "JK-BD6A32S15P", "bms", JK02_32S, 32, JK02_FEATURES, "Captured status and settings from firmware 20.19")
+BMS_PROFILE(JK_B2A8S30P, "jk-b2a8s30p", "JK", "JK-B2A8S30P", "bms", JK02_32S, 8, JK02_FEATURES, "Captured settings from firmware 15.26 and 17.06, synthetic status")
+BMS_PROFILE(DALY_A5, "daly-a5", "Daly", "A5", "bms", DALY_A5, 48, DALY_FEATURES, "Classic frames, multipart cell and probe readings")
+BMS_PROFILE(DALY_D2, "daly-d2", "Daly", "D2", "bms", DALY_D2, 32, DALY_FEATURES | BMS_CAP_CYCLE_COUNT, "Modbus status and remaining capacity")
+BMS_PROFILE(DALY_81, "daly-81", "Daly", "81", "bms", DALY_81, 48, DALY_FEATURES | BMS_CAP_CYCLE_COUNT, "Modbus status and separate capacity block")

@@ -1,4 +1,4 @@
-#include "jk02.h"
+#include "../driver.h"
 #include <string.h>
 
 #if BMS_HAS_JK02
@@ -40,6 +40,38 @@ static bms_error_t jk02_request(const bms_t *b, bms_request_t request, uint8_t *
     return BMS_ERROR_NONE;
 }
 
+/* JK02_32S, status bytes 166..169. See docs/protocols/JK.md for provenance. */
+static const bms_problem_t problem_bits[] = {
+    [0] = {BMS_PROBLEM_WIRE_RESISTANCE, BMS_SEVERITY_WARNING},
+    [1] = {BMS_PROBLEM_OUTPUT_OVERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [2] = {BMS_PROBLEM_CELL_COUNT_MISMATCH, BMS_SEVERITY_WARNING},
+    [4] = {BMS_PROBLEM_FULLY_CHARGED, BMS_SEVERITY_INFO},
+    [5] = {BMS_PROBLEM_PACK_OVERVOLTAGE, BMS_SEVERITY_PROTECTION},
+    [6] = {BMS_PROBLEM_CHARGE_OVERCURRENT, BMS_SEVERITY_PROTECTION},
+    [7] = {BMS_PROBLEM_SHORT_CIRCUIT, BMS_SEVERITY_PROTECTION},
+    [8] = {BMS_PROBLEM_CHARGE_OVERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [9] = {BMS_PROBLEM_CHARGE_UNDERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [10] = {BMS_PROBLEM_COMMUNICATION_FAILURE, BMS_SEVERITY_FAULT},
+    [11] = {BMS_PROBLEM_CELL_UNDERVOLTAGE, BMS_SEVERITY_PROTECTION},
+    [12] = {BMS_PROBLEM_PACK_UNDERVOLTAGE, BMS_SEVERITY_PROTECTION},
+    [13] = {BMS_PROBLEM_DISCHARGE_OVERCURRENT, BMS_SEVERITY_PROTECTION},
+    [14] = {BMS_PROBLEM_SHORT_CIRCUIT, BMS_SEVERITY_PROTECTION},
+    [15] = {BMS_PROBLEM_DISCHARGE_OVERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [16] = {BMS_PROBLEM_OUTPUT_FAILURE, BMS_SEVERITY_FAULT},
+    [17] = {BMS_PROBLEM_OUTPUT_FAILURE, BMS_SEVERITY_FAULT},
+    [18] = {BMS_PROBLEM_GPS_DISCONNECTED, BMS_SEVERITY_WARNING},
+    [19] = {BMS_PROBLEM_PASSWORD_REMINDER, BMS_SEVERITY_INFO},
+    [20] = {BMS_PROBLEM_DISCHARGE_START_FAILURE, BMS_SEVERITY_WARNING},
+    [21] = {BMS_PROBLEM_SYSTEM_OVERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [22] = {BMS_PROBLEM_SENSOR_FAILURE, BMS_SEVERITY_FAULT},
+    [23] = {BMS_PROBLEM_MODULE_ANOMALY, BMS_SEVERITY_WARNING},
+    [24] = {BMS_PROBLEM_PROTECTION_RELEASE_FAILURE, BMS_SEVERITY_FAULT},
+    [25] = {BMS_PROBLEM_DISCHARGE_OVERCURRENT, BMS_SEVERITY_PROTECTION},
+    [26] = {BMS_PROBLEM_DISCHARGE_OVERCURRENT, BMS_SEVERITY_PROTECTION},
+    [27] = {BMS_PROBLEM_DISCHARGE_UNDERTEMPERATURE, BMS_SEVERITY_PROTECTION},
+    [28] = {BMS_PROBLEM_REMOTE_LOCK, BMS_SEVERITY_PROTECTION},
+};
+
 static bms_error_t decode_status(bms_t *b, const uint8_t *f)
 {
     uint32_t mask = le32(f + 70);
@@ -59,6 +91,7 @@ static bms_error_t decode_status(bms_t *b, const uint8_t *f)
     b->power = le32(f + 154) / 1000.0f;
     uint32_t current = le32(f + 158);
     b->current = (current > INT32_MAX ? -(float)(0u - current) : (float)current) / 1000.0f;
+    bms_publish_problems(b, le32(f + 166));
     b->soc = f[173];
     b->capacity_remaining = le32(f + 174) / 1000.0f;
     b->cycle_count = le32(f + 182);
@@ -149,5 +182,7 @@ static void jk02_feed(bms_t *b, const uint8_t *data, size_t length)
 const bms_driver_t jk02_driver = {
     .process = jk02_feed,
     .request = jk02_request,
+    .problem_bits = problem_bits,
+    .problem_bit_count = sizeof problem_bits / sizeof problem_bits[0],
 };
 #endif

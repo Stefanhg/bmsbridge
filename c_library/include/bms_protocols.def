@@ -1,0 +1,5 @@
+/* Stable C identifier, ABI value, public protocol key, driver symbol stem. */
+BMS_PROTOCOL(JK02_32S, 1, jk02_32s, jk02)
+BMS_PROTOCOL(DALY_A5, 2, daly_a5, daly)
+BMS_PROTOCOL(DALY_D2, 3, daly_d2, daly)
+BMS_PROTOCOL(DALY_81, 4, daly_81, daly)

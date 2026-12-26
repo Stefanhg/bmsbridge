@@ -27,6 +27,7 @@ from the header. Multi-byte numbers are little endian.
 | 02 | 6, 70 | Up to 32 u16 cell voltages in mV, u32 presence mask |
 | 02 | 150, 154, 158 | Pack voltage (u32 mV), reported power magnitude (u32 mW), signed current (i32 mA, positive charging) |
 | 02 | 162, 164, 254, 256, 258 | Probe temperatures (i16 tenths °C). Ignore −2000 and require presence bits 3–5 at byte 294 for the last three channels. |
+| 02 | 166 | Problem mask (little-endian u32) |
 | 02 | 173, 174, 190 | SOC (%), remaining capacity (u32 mAh), SOH (%) |
 | 02 | 182 | Cycle count (u32) |
 | 03 | 6, 30 | Model (16 bytes), firmware (8 bytes) |
@@ -37,6 +38,11 @@ percentages above 100. Probe indices enumerate fitted channels in order
 and may shift if a probe disappears. No physical cell mapping is assumed.
 The channel at 254 is treated as T3 per BatMON when flagged. Verify its
 role on each firmware before relying on that channel.
+
+The [aiobmsble JK02 definitions](https://github.com/patman15/aiobmsble/blob/4810c260021fe582ce07bf35c7751e7034ad279f/aiobmsble/bms/jikong_bms.py#L59-L102)
+provide the register and bit meanings. The [driver table](../../c_library/src/drivers/jk02.c)
+assigns BMSBridge categories and severities. Bits 3 and 29–31 are unknown.
+The BD6A32S15P status capture has bit 19 set (password reminder, INFO).
 
 ## Capture provenance
 

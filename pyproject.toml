@@ -1,14 +1,38 @@
+[build-system]
+requires = ["scikit-build-core>=0.11,<1"]
+build-backend = "scikit_build_core.build"
+
 [project]
 name = "bmsbridge"
 version = "0.1.0"
+description = "Decode battery management system data using transport-independent native C drivers."
+readme = "docs/python/README.rst"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
 
+[project.urls]
+Documentation = "https://github.com/Stefanhg/bmsbridge/tree/main/docs/python"
+Repository = "https://github.com/Stefanhg/bmsbridge"
+Issues = "https://github.com/Stefanhg/bmsbridge/issues"
+Changelog = "https://github.com/Stefanhg/bmsbridge/blob/main/CHANGELOG.md"
+
+[tool.uv]
+# In a checkout, PlatformIO supplies the native library for pytest.
+package = false
+
+[tool.scikit-build]
+wheel.py-api = "py3"
+wheel.packages = []
+sdist.exclude = ["/temp", "/build", "/dist", "/.pio", "/.venv", "/.github", "/.vscode", "/python/tests", "/c_library/tests", "*.so", "*.dll", "__pycache__", ".pytest_cache"]
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+]
+docs = [
+    "sphinx>=8,<10",
 ]
 hardware = [
     "bleak>=1,<4",

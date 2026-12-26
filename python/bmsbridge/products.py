@@ -4,6 +4,8 @@ from . import _bindings
 
 
 class DalyA5:
+    """Local Daly A5 framing configuration and raw device status."""
+
     def __init__(self, instance):
         self._instance = instance
 
@@ -20,8 +22,22 @@ class DalyA5:
         return _bindings.daly_a5_mode(self._instance)
 
 
+class DalyModbus:
+    """Raw register access for Daly D2 and 81."""
+
+    def __init__(self, instance):
+        self._instance = instance
+
+    def get_problem_code(self) -> int | None:
+        """Return the vendor register from a supported layout, or None."""
+        return _bindings.problem_code(self._instance, daly=True)
+
+
 def product_for(instance):
     available = getattr(_bindings._library(), "bms_daly_a5_available", None)
     if available and available(instance):
         return DalyA5(instance)
+    available = getattr(_bindings._library(), "bms_daly_modbus_available", None)
+    if available and available(instance):
+        return DalyModbus(instance)
     return None

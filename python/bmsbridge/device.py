@@ -6,17 +6,21 @@ from .capabilities import Capability
 
 @dataclass(frozen=True)
 class Device:
+    """Immutable profile from the compiled registry. The protocol key identifies the wire format."""
+
     id: str
     manufacturer: str
     model: str
     category: str
     hardware_tested: bool
     capabilities: Capability
+    protocol: str = ""
 
 
 def _describe(raw):
     return Device(raw.id.decode(), raw.manufacturer.decode(), raw.model.decode(),
-                  raw.category.decode(), raw.hardware_tested, Capability(raw.capabilities))
+                  raw.category.decode(), raw.hardware_tested, Capability(raw.capabilities),
+                  raw.protocol_key.decode())
 
 
 def list_bms(*, manufacturer=None, category=None, model=None, hardware_tested=False):
@@ -34,4 +38,5 @@ def list_bms(*, manufacturer=None, category=None, model=None, hardware_tested=Fa
 
 
 def list_bms_manufacturer(manufacturer):
+    """Return enabled profiles for a manufacturer using a case-insensitive match."""
     return list_bms(manufacturer=manufacturer)

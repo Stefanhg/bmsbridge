@@ -16,7 +16,7 @@
 - [ ] Measure code size and RAM before and after feature switches. Verify disabled drivers and optional features are absent from both binaries and advertised capabilities.
 - [ ] Compare output semantics across boards before defining a common output API. Never infer permission from a reported operating mode.
 - [ ] Review balancing activity and cell-level status independently when captures are available.
-- [ ] Revisit alarms only after collecting representative data from multiple protocols. No alarm API is committed.
+- [ ] Collect active and cleared problem captures to verify JK02 classifications and map Daly codes by protocol variant.
 
 ## Hardware testing
 
@@ -30,6 +30,6 @@
 - [ ] Check reported temperature and voltage extrema against independent captures.
 - [ ] Expand fixture coverage with attributed captures and test stale pages and reconnects.
 - [ ] Compare experimental BatMON, aiobmsble, BSC and ESP32 monitor adapters with their existing decoders on identical inputs.
-- [ ] Evaluate JBD/Xiaoxiang, JK02 24S, JK UART, JK PB RS485 and JK04.
-- [ ] Build Python wheels and test imports in clean environments.
+- [ ] Evaluate JBD/Xiaoxiang, JK02 24S, JK UART, JK PB RS485 and JK04 (JK-B2A16S).
+- [ ] Verify the Windows wheel and Linux wheel together in the manual PyPI workflow.
 - [ ] Consider ESP-IDF component registration at low priority.

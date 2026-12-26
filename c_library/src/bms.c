@@ -1,6 +1,5 @@
 #include "bms.h"
-#include "drivers/jk02.h"
-#include "drivers/daly.h"
+#include "driver.h"
 #include <string.h>
 
 #define DALY_FEATURES (BMS_CAP_PACK_VOLTAGE | BMS_CAP_CURRENT | BMS_CAP_SOC | \
@@ -9,30 +8,27 @@
 #define JK02_FEATURES (BMS_CAP_PACK_VOLTAGE | BMS_CAP_CURRENT | BMS_CAP_SOC | \
                        BMS_CAP_CELL_VOLTAGES | BMS_CAP_TEMPERATURES | BMS_CAP_POWER | \
                        BMS_CAP_SOH | BMS_CAP_CAPACITY | BMS_CAP_CAPACITY_REMAINING | \
-                       BMS_CAP_DEVICE_INFO | BMS_CAP_CYCLE_COUNT)
+                       BMS_CAP_DEVICE_INFO | BMS_CAP_CYCLE_COUNT | BMS_CAP_PROBLEMS)
 
 
+/* The registry is compiled into constant descriptors. Coverage text stays on the host. */
+#define BMS_INCLUDE_0(...)
+#define BMS_INCLUDE_1(...) __VA_ARGS__
+#define BMS_INCLUDE_IMPL(enabled, ...) BMS_INCLUDE_##enabled(__VA_ARGS__)
+#define BMS_INCLUDE(enabled, ...) BMS_INCLUDE_IMPL(enabled, __VA_ARGS__)
+#define BMS_PROFILE(symbol, id, make, model, category, protocol, cells, features, coverage) \
+    BMS_INCLUDE(BMS_ENABLE_##symbol, \
+        {id, make, model, category, features, false, BMS_KEY_##protocol, \
+         BMS_PROTOCOL_##protocol, cells, &BMS_DRIVER_##protocol},)
 static const bms_device_t devices[] = {
-#if BMS_ENABLE_JK_BD6A32S15P
-    {"jk-bd6a32s15p", "JK", "JK-BD6A32S15P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 32, &jk02_driver},
-#endif
-#if BMS_ENABLE_JK_B2A8S30P
-    {"jk-b2a8s30p", "JK", "JK-B2A8S30P", "bms", JK02_FEATURES, false, BMS_PROTOCOL_JK02_32S, 8, &jk02_driver},
-#endif
-#if BMS_ENABLE_JK_B2A16S
-    {"jk-b2a16s", "JK", "JK-B2A16S", "balancer", BMS_CAP_CELL_VOLTAGES, false, BMS_PROTOCOL_NONE, 16, NULL},
-#endif
-#if BMS_ENABLE_DALY_A5
-    {"daly-a5", "Daly", "A5", "bms", DALY_FEATURES, false, BMS_PROTOCOL_DALY_A5, 48, &daly_driver},
-#endif
-#if BMS_ENABLE_DALY_D2
-    {"daly-d2", "Daly", "D2", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_D2, 32, &daly_driver},
-#endif
-#if BMS_ENABLE_DALY_81
-    {"daly-81", "Daly", "81", "bms", DALY_FEATURES | BMS_CAP_CYCLE_COUNT, false, BMS_PROTOCOL_DALY_81, 48, &daly_driver},
-#endif
+#include "profiles.def"
     {0}
 };
+#undef BMS_PROFILE
+#undef BMS_INCLUDE
+#undef BMS_INCLUDE_IMPL
+#undef BMS_INCLUDE_1
+#undef BMS_INCLUDE_0
 
 size_t bms_device_count(void)
 {
@@ -89,6 +85,8 @@ bms_status_t bms_process(bms_t *bms, const uint8_t *payload, size_t length)
     return bms->error ? BMS_STATUS_INVALID : BMS_STATUS_INCOMPLETE;
 }
 
+size_t bms_get_max_request_size(void) { return BMS_MAX_REQUEST_SIZE; }
+
 bms_error_t bms_get_request(const bms_t *bms, bms_request_t request,
                             uint8_t *buffer, size_t capacity, size_t *written)
 {
@@ -102,7 +100,10 @@ bms_error_t bms_get_request(const bms_t *bms, bms_request_t request,
 
 bool bms_has_data(const bms_t *bms)
 {
-    return bms && (bms->valid & ~BMS_CAP_DEVICE_INFO);
+    if (!bms) return false;
+    /* Settings, identity and a known empty probe list are metadata. */
+    return bms->probe_count > 0 ||
+           (bms->valid & ~(BMS_CAP_DEVICE_INFO | BMS_CAP_CAPACITY | BMS_CAP_TEMPERATURES | BMS_CAP_PROBLEMS));
 }
 
 bool bms_was_updated(const bms_t *bms, bms_capabilities_t fields)
@@ -116,12 +117,94 @@ bool bms_received_message(const bms_t *bms, bms_message_t type)
            (bms->received & (UINT32_C(1) << type));
 }
 
-uint32_t bms_get_events(const bms_t *bms) { return bms->events; }
-bms_message_t bms_get_last_message_type(const bms_t *bms) { return bms->last_type; }
-bms_error_t bms_get_last_error(const bms_t *bms) { return bms->error; }
-uint32_t bms_get_message_count(const bms_t *bms) { return bms->messages; }
-uint32_t bms_get_invalid_message_count(const bms_t *bms) { return bms->invalid; }
-uint32_t bms_get_checksum_error_count(const bms_t *bms) { return bms->checksum_errors; }
+uint32_t bms_get_events(const bms_t *bms) { return bms ? bms->events : 0; }
+bms_message_t bms_get_last_message_type(const bms_t *bms) { return bms ? bms->last_type : BMS_MESSAGE_NONE; }
+bms_error_t bms_get_last_error(const bms_t *bms) { return bms ? bms->error : BMS_ERROR_NONE; }
+uint32_t bms_get_message_count(const bms_t *bms) { return bms ? bms->messages : 0; }
+uint32_t bms_get_invalid_message_count(const bms_t *bms) { return bms ? bms->invalid : 0; }
+uint32_t bms_get_checksum_error_count(const bms_t *bms) { return bms ? bms->checksum_errors : 0; }
+
+void bms_publish_problems(bms_t *b, uint64_t code)
+{
+    if (!bms_supports(b, BMS_CAP_PROBLEMS)) return;
+    if ((b->valid & BMS_CAP_PROBLEMS) && b->state.problem_code != code)
+        b->events |= BMS_EVENT_PROBLEMS_CHANGED;
+    b->state.problem_code = code;
+    b->valid |= BMS_CAP_PROBLEMS;
+    b->updated |= BMS_CAP_PROBLEMS;
+    b->events |= BMS_EVENT_PROBLEMS_UPDATED;
+}
+
+bool bms_get_problem_code(const bms_t *b, uint64_t *out)
+{
+    if (!out || !bms_supports(b, BMS_CAP_PROBLEMS) || !(b->valid & BMS_CAP_PROBLEMS))
+        return false;
+    *out = b->state.problem_code;
+    return true;
+}
+
+/* Return active bits in ascending order, including unrecognized vendor bits. */
+static bms_problem_t problem_at_bit(const bms_t *b, unsigned bit)
+{
+    const bms_driver_t *driver = b->device->driver;
+    if (driver && bit < driver->problem_bit_count && driver->problem_bits[bit].type)
+        return driver->problem_bits[bit];
+    return (bms_problem_t){BMS_PROBLEM_UNKNOWN, BMS_SEVERITY_WARNING};
+}
+
+bool bms_get_problem_count(const bms_t *b, uint8_t *out)
+{
+    uint64_t code;
+    if (!out || !bms_get_problem_code(b, &code)) return false;
+    uint8_t count = 0;
+    for (; code; code &= code - 1) ++count;
+    *out = count;
+    return true;
+}
+
+bool bms_get_problem(const bms_t *b, size_t index, bms_problem_t *out)
+{
+    uint64_t code;
+    if (!out || !bms_get_problem_code(b, &code)) return false;
+    for (unsigned bit = 0; code; ++bit, code >>= 1) {
+        if (!(code & 1)) continue;
+        if (index == 0) {
+            *out = problem_at_bit(b, bit);
+            return true;
+        }
+        --index;
+    }
+    return false;
+}
+
+bool bms_has_problem(const bms_t *b, bms_problem_type_t type, bool *out)
+{
+    uint64_t code;
+    if (!out || (unsigned)type > BMS_PROBLEM_REMOTE_LOCK ||
+        !bms_get_problem_code(b, &code)) return false;
+    for (unsigned bit = 0; code; ++bit, code >>= 1) {
+        if ((code & 1) && problem_at_bit(b, bit).type == type) {
+            *out = true;
+            return true;
+        }
+    }
+    *out = false;
+    return true;
+}
+
+bool bms_get_problem_severity(const bms_t *b, bms_severity_t *out)
+{
+    uint64_t code;
+    if (!out || !bms_get_problem_code(b, &code)) return false;
+    bms_severity_t worst = BMS_SEVERITY_OK;
+    for (unsigned bit = 0; code; ++bit, code >>= 1) {
+        if (!(code & 1)) continue;
+        bms_problem_t problem = problem_at_bit(b, bit);
+        if (problem.severity > worst) worst = (bms_severity_t)problem.severity;
+    }
+    *out = worst;
+    return true;
+}
 
 #define GET_VALUE(name, field, flag, type) \
     bool bms_get_##name(const bms_t *bms, type *out) { \
@@ -181,7 +264,7 @@ const char *bms_get_firmware_version(const bms_t *bms)
 #ifdef BMS_HOST
 #include <stdlib.h>
 
-uint32_t bms_get_abi_version(void) { return 3; }
+uint32_t bms_get_abi_version(void) { return 6; }
 
 bms_t *bms_create(const char *id)
 {
@@ -194,5 +277,5 @@ bms_t *bms_create(const char *id)
 }
 
 void bms_destroy(bms_t *bms) { free(bms); }
-const bms_device_t *bms_get_device(const bms_t *bms) { return bms->device; }
+const bms_device_t *bms_get_device(const bms_t *bms) { return bms ? bms->device : NULL; }
 #endif

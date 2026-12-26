@@ -1,0 +1,83 @@
+name: Build and publish Python packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified distributions to PyPI from main
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+      - run: python scripts/registry.py --check
+      - run: uv run --locked --only-group docs sphinx-build -W -b html docs/python build/sphinx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-docs
+          path: build/sphinx/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: x64
+      - uses: astral-sh/setup-uv@v6
+      - name: Build source distribution and native wheel
+        run: uv build
+      - name: Prepare Linux wheel and source distribution
+        if: runner.os == 'Linux'
+        run: |
+          uvx --with patchelf auditwheel repair dist/*.whl -w wheelhouse
+          cp dist/*.tar.gz wheelhouse/
+      - name: Prepare Windows wheel
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Path wheelhouse
+          Copy-Item dist/*.whl wheelhouse/
+      - name: Validate metadata and test the installed wheel
+        shell: bash
+        run: |
+          uvx twine check --strict wheelhouse/*
+          python -m pip install wheelhouse/*.whl "pytest>=9.2"
+          python -I -c "from bmsbridge import BMS; assert BMS('daly-a5').device.protocol == 'daly_a5'"
+          python -I -m pytest -o pythonpath=python/tests -m "not hardware"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}
+          path: wheelhouse/
+          if-no-files-found: error
+
+  publish:
+    needs: [docs, build]
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -24,16 +24,20 @@ control decisions to you.
 Choose a [JK02 model](docs/protocols/JK.md) or a [Daly protocol profile](docs/protocols/Daly.md).
 **No profile has been verified on physical hardware by this project yet.**
 
-| Manufacturer and model | Device ID | Languages | Automated test coverage |
-| --- | --- | --- | --- |
-| JK-BD6A32S15P | `jk-bd6a32s15p` | C, Python | Captured status and settings from firmware 20.19 |
-| JK-B2A8S30P | `jk-b2a8s30p` | C, Python | Captured settings from firmware 15.26 and 17.06, synthetic status |
-| Daly A5 | `daly-a5` | C, Python | Classic frames, multipart cell and probe readings |
-| Daly D2 | `daly-d2` | C, Python | Modbus status and remaining capacity |
-| Daly 81 | `daly-81` | C, Python | Modbus status and separate capacity block |
+<!-- SUPPORTED_BMS_START -->
 
-The registry also lists the JK-B2A16S standalone balancer for identification.
-Its JK04 decoder is still pending. Use `list_bms(category="bms")` to exclude balancers.
+| Manufacturer and model | Device ID | Protocol | Languages | Automated test coverage |
+| --- | --- | --- | --- | --- |
+| JK-BD6A32S15P | `jk-bd6a32s15p` | `jk02_32s` | C, Python | Captured status and settings from firmware 20.19 |
+| JK-B2A8S30P | `jk-b2a8s30p` | `jk02_32s` | C, Python | Captured settings from firmware 15.26 and 17.06, synthetic status |
+| Daly A5 | `daly-a5` | `daly_a5` | C, Python | Classic frames, multipart cell and probe readings |
+| Daly D2 | `daly-d2` | `daly_d2` | C, Python | Modbus status and remaining capacity |
+| Daly 81 | `daly-81` | `daly_81` | C, Python | Modbus status and separate capacity block |
+
+<!-- SUPPORTED_BMS_END -->
+
+The registry lists only profiles with a decoder. JK-B2A16S support is
+[planned](TODO.md#integration-follow-up) pending a JK04 decoder.
 
 ### Hardware verification
 
@@ -158,7 +162,7 @@ call supplied a fresh reading. Cell indices start at zero.
 
 ### C · Handle incoming bytes
 
-Compile [bms.c](c_library/src/bms.c), [jk02.c](c_library/src/drivers/jk02.c) and [daly.c](c_library/src/drivers/daly.c)
+Compile [bms.c](c_library/src/bms.c) and the [driver sources](c_library/src/drivers/)
 with `c_library/include` on your include path. Call `start_bms()` once,
 then call `received()` for each chunk from your reader.
 
@@ -209,12 +213,15 @@ incompatible checks. Review the skip reasons before recording a result.
 
 | Guide | What it covers |
 | --- | --- |
+| [Python guide](docs/python/README.rst) | Python quick start and [Sphinx build instructions](DEVELOPMENT.md#python-documentation-and-packages) |
 | [Public API](docs/API.md) | Device selection, capabilities, units and [message events](docs/API.md#last-message-and-events) |
-| [Product extensions](docs/API.md#product-specific-apis) | Local A5 board addressing and raw mode codes |
+| [Device problems](docs/API.md#device-problems) | JK02 reports, severity and change events |
+| [Product extensions](docs/API.md#product-specific-apis) | Local A5 addressing, mode codes and Daly Modbus problem registers |
 | [Third-party inventory](THIRD_PARTY.md) | Fixture origins, revisions, changes and notices |
 | [Architecture](docs/ARCHITECTURE.md) | Shared C core, Python bindings and fixed-product builds |
 | [Daly protocols](docs/protocols/Daly.md) | Selecting A5, D2 or 81 and polling each profile |
 | [JK02 protocol](docs/protocols/JK.md) | Requests, frame layout and capture sources |
+| [Integrating a BMS](DEVELOPMENT.md) | Worked example, driver selection, tests and hardware verification |
 | [Adding a driver](docs/DRIVER.md) | Registering a model and supplying capture tests |
 | [Testing](docs/testing.md) | Offline tests, BLE discovery and hardware approval |
 | [Limitations](docs/LIMITATIONS.md) | Memory use, platform support and verification boundaries |
@@ -235,7 +242,7 @@ shared captures and built the implementations that made this project possible.
 
 | Project and developer | What we learned or reused |
 | --- | --- |
-| [aiobmsble · patman15](https://github.com/patman15/aiobmsble) | We adapted three [Apache-licensed](python/tests/captures/LICENSE.aiobmsble) Daly test responses. We compared JK measurement offsets and scaling, and studied its device matching, common measurement names and malformed-frame tests. |
+| [aiobmsble · patman15](https://github.com/patman15/aiobmsble) | We adapted three [Apache-licensed](python/tests/captures/LICENSE.aiobmsble) Daly test responses. We checked JK problem bits, Daly problem registers, JK measurement offsets and scaling, and studied its device matching, common measurement names and malformed-frame tests. |
 | [BatMON · fl4p](https://github.com/fl4p/batmon-ha) | We used its Daly protocol notes, A5 test data and JK02 protocol notes and framing examples. Its JBD drivers showed how BLE and UART can share a decoder. Four JK status and settings captures are included in our tests under the [BatMON license](python/tests/captures/LICENSE.batmon). |
 | [Battery Safety Controller · shining-man](https://github.com/shining-man/bsc_fw) | We reviewed its embedded serial drivers, especially how it separates JK protocol variants and selects a reader for each device. |
 | [ESP32 BMS Monitor · adamrunner](https://github.com/adamrunner/esp32-bms-monitor) | Its common C interface for Daly and JBD informed the use of one device handle per BMS instance. |

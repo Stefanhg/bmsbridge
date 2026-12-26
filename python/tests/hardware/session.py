@@ -10,11 +10,10 @@ from .adapters import daly, jk
 
 
 BLE_ADAPTERS = {
-    "jk-bd6a32s15p": jk.acquire,
-    "jk-b2a8s30p": jk.acquire,
-    "daly-a5": daly.acquire,
-    "daly-d2": daly.acquire,
-    "daly-81": daly.acquire,
+    "jk02_32s": jk.acquire,
+    "daly_a5": daly.acquire_a5,
+    "daly_d2": daly.acquire_d2,
+    "daly_81": daly.acquire_81,
 }
 
 
@@ -58,7 +57,7 @@ def check_ble(config):
 async def acquire(target, client_factory):
     """Use one event loop for the whole BLE session, including disconnection."""
     bms, config = target.bms, target.ble
-    adapter = BLE_ADAPTERS.get(bms.device.id)
+    adapter = BLE_ADAPTERS.get(bms.device.protocol)
     if target.protocol != "BLE" or adapter is None:
         raise ValueError(f"No {target.protocol} adapter for {bms.device.id}")
     check_ble(config)

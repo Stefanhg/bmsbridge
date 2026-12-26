@@ -2,13 +2,26 @@
 from bmsbridge import MessageType, Request
 
 
-async def acquire(bms, request):
+async def _status(request):
     await request(Request.STATUS, MessageType.STATUS, "Daly status")
-    if bms.device.id == "daly-d2":
-        return
+
+
+async def _status_and_capacity(request):
+    await _status(request)
     await request(Request.CAPACITY_REMAINING, MessageType.CAPACITY, "Daly capacity")
-    if bms.device.id == "daly-a5":
-        await request(Request.COUNTS, MessageType.COUNTS, "Daly counts")
-        await request(Request.CELL_VOLTAGES, MessageType.CELL_VOLTAGES, "Daly cells")
-        if bms.get_cell_temperature_count() != 0:
-            await request(Request.TEMPERATURES, MessageType.TEMPERATURES, "Daly temperatures")
+
+
+async def acquire_d2(bms, request):
+    await _status(request)
+
+
+async def acquire_81(bms, request):
+    await _status_and_capacity(request)
+
+
+async def acquire_a5(bms, request):
+    await _status_and_capacity(request)
+    await request(Request.COUNTS, MessageType.COUNTS, "Daly counts")
+    await request(Request.CELL_VOLTAGES, MessageType.CELL_VOLTAGES, "Daly cells")
+    if bms.get_cell_temperature_count() != 0:
+        await request(Request.TEMPERATURES, MessageType.TEMPERATURES, "Daly temperatures")

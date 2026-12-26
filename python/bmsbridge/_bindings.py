@@ -6,12 +6,19 @@ import weakref
 from functools import lru_cache
 from pathlib import Path
 
+from .problems import Problem, ProblemType, Severity
+
+
+class _Problem(ct.Structure):
+    _fields_ = [("type", ct.c_uint8), ("severity", ct.c_uint8)]
+
 
 class _Device(ct.Structure):
     _fields_ = [
         ("id", ct.c_char_p), ("manufacturer", ct.c_char_p),
         ("model", ct.c_char_p), ("category", ct.c_char_p),
         ("capabilities", ct.c_uint64), ("hardware_tested", ct.c_bool),
+        ("protocol_key", ct.c_char_p),
     ]
 
 
@@ -26,8 +33,9 @@ def _library():
         fn.argtypes = list(args)
         fn.restype = result
 
-    if not hasattr(lib, "bms_get_abi_version") or lib.bms_get_abi_version() != 3:
+    if not hasattr(lib, "bms_get_abi_version") or lib.bms_get_abi_version() != 6:
         raise RuntimeError("Incompatible BMS library. Rebuild with pio run.")
+    bind("get_max_request_size", ct.c_size_t)
     bind("device_count", ct.c_size_t)
     bind("device_at", ct.POINTER(_Device), ct.c_size_t)
     bind("create", handle, ct.c_char_p)
@@ -37,6 +45,13 @@ def _library():
     bind("was_updated", ct.c_bool, handle, ct.c_uint64)
     bind("received_message", ct.c_bool, handle, ct.c_int)
     bind("get_cycle_count", ct.c_bool, handle, ct.POINTER(ct.c_uint32))
+    bind("get_problem_code", ct.c_bool, handle, ct.POINTER(ct.c_uint64))
+    bind("get_problem", ct.c_bool, handle, ct.c_size_t, ct.POINTER(_Problem))
+    bind("has_problem", ct.c_bool, handle, ct.c_int, ct.POINTER(ct.c_bool))
+    bind("get_problem_severity", ct.c_bool, handle, ct.POINTER(ct.c_int))
+    if hasattr(lib, "bms_daly_modbus_available"):
+        bind("daly_modbus_available", ct.c_bool, handle)
+        bind("daly_modbus_get_problem_code", ct.c_bool, handle, ct.POINTER(ct.c_uint64))
     if hasattr(lib, "bms_daly_a5_available"):
         bind("daly_a5_available", ct.c_bool, handle)
         bind("daly_a5_configure", ct.c_bool, handle, ct.c_uint8, ct.c_uint8, ct.c_uint8)
@@ -51,7 +66,7 @@ def _library():
         bind("get_" + field, ct.c_uint32, handle)
     for field in ("voltage", "current", "power", "soc", "soh", "capacity", "capacity_remaining"):
         bind("get_" + field, ct.c_bool, handle, ct.POINTER(ct.c_float))
-    for field in ("cell_count", "cell_temperature_count"):
+    for field in ("cell_count", "cell_temperature_count", "problem_count"):
         bind("get_" + field, ct.c_bool, handle, ct.POINTER(ct.c_uint8))
     bind("get_cell_voltages", ct.c_size_t, handle, ct.POINTER(ct.c_float), ct.c_size_t)
     for field in ("cell_voltage", "cell_temperature_probe"):
@@ -101,10 +116,41 @@ def read(instance, field, *indices):
     return None
 
 
+def problem(instance, index):
+    if type(index) is not int or not 0 <= index <= sys.maxsize:
+        return None
+    out = _Problem()
+    if _library().bms_get_problem(instance, index, ct.byref(out)):
+        return Problem(ProblemType(out.type), Severity(out.severity))
+    return None
+
+
+def has_problem(instance, kind):
+    out = ct.c_bool()
+    if _library().bms_has_problem(instance, kind, ct.byref(out)):
+        return out.value
+    return None
+
+
+def problem_severity(instance):
+    out = ct.c_int()
+    if _library().bms_get_problem_severity(instance, ct.byref(out)):
+        return Severity(out.value)
+    return None
+
+
+def problem_code(instance, *, daly=False):
+    lib = _library()
+    getter = lib.bms_daly_modbus_get_problem_code if daly else lib.bms_get_problem_code
+    out = ct.c_uint64()
+    return out.value if getter(instance, ct.byref(out)) else None
+
+
 def request(instance, kind):
-    buffer = ct.create_string_buffer(20)
+    lib = _library()
+    buffer = ct.create_string_buffer(lib.bms_get_max_request_size())
     length = ct.c_size_t()
-    error = _library().bms_get_request(instance, kind, buffer, len(buffer), ct.byref(length))
+    error = lib.bms_get_request(instance, kind, buffer, len(buffer), ct.byref(length))
     if error:
         from .status import Error
         raise ValueError(Error(error).name)

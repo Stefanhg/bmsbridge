@@ -2,6 +2,8 @@ from enum import IntFlag
 
 
 class Capability(IntFlag):
+    """Supported data groups. Combine flags with the bitwise OR operator."""
+
     PACK_VOLTAGE = 1 << 0
     CURRENT = 1 << 1
     SOC = 1 << 2
@@ -13,6 +15,7 @@ class Capability(IntFlag):
     CAPACITY_REMAINING = 1 << 8
     DEVICE_INFO = 1 << 9
     CYCLE_COUNT = 1 << 10
+    PROBLEMS = 1 << 11
 
 
 def _mask(flags: Capability) -> int:

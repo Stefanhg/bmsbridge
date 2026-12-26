@@ -102,6 +102,6 @@ def test_unregistered_profile_never_connects(config, monkeypatch):
     from hardware.session import BLE_ADAPTERS
 
     target = load_target(config)
-    monkeypatch.delitem(BLE_ADAPTERS, target.bms.device.id)
+    monkeypatch.delitem(BLE_ADAPTERS, target.bms.device.protocol)
     with pytest.raises(ValueError, match="No BLE adapter"):
         asyncio.run(acquire(target, lambda *a, **kw: pytest.fail("unexpected connection")))

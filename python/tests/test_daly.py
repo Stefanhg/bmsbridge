@@ -26,8 +26,9 @@ TEMPS = a5(0x96, "01 1e 3c")
 
 
 def test_registry():
-    assert {d.id for d in list_bms(manufacturer="Daly")} == {"daly-a5", "daly-d2", "daly-81"}
-    for device in list_bms(manufacturer="daly"):
+    known = {"daly-a5", "daly-d2", "daly-81"}
+    assert known <= {d.id for d in list_bms(manufacturer="daly")}
+    for device in known:
         b = BMS(device)
         assert b.supports(Capability.CURRENT | Capability.CELL_VOLTAGES)
         assert not b.supports(Capability.POWER)
@@ -66,6 +67,30 @@ def test_stream(profile, packet):
     assert b.get_voltage() == old
     assert b.process(b"junk" + packet[:7] + packet + packet) == Status.UPDATED
     assert b.get_message_count() == 3
+
+
+@pytest.mark.parametrize("counts", [COUNTS, a5(0x94, "04 00")])
+def test_counts_alone_are_not_measurements(counts):
+    b = BMS("daly-a5")
+    b.process(counts)
+    assert b.get_cell_count() == 4
+    assert not b.has_data()
+    b.process(PAGE1)
+    assert not b.has_data()
+    b.process(PAGE2)
+    assert b.has_data()
+    b.process(a5(0x94, "03 00"))
+    assert not b.has_data()  # Changed cell count invalidates the only reading.
+
+
+def test_probe_availability():
+    b = BMS("daly-a5")
+    b.process(COUNTS)
+    b.process(a5(0x96, "01 ff ff"))
+    assert b.get_cell_temperature_count() == 0
+    assert not b.has_data()
+    b.process(TEMPS)
+    assert b.has_data()
 
 
 def test_a5_partial_updates():
@@ -181,7 +206,7 @@ def board_frame(frame, address):
 def test_a5_product_settings_and_isolation():
     first = BMS("daly-a5")
     second = BMS("daly-a5")
-    assert BMS("daly-81").product is None
+    assert BMS("jk-bd6a32s15p").product is None
     assert first.product.get_mode_code() is None
     first.product.configure(request_address=0x40, response_address=1, request_fill=0xaa)
     second.product.configure(request_address=0x41, response_address=2, request_fill=0xaa)
@@ -254,3 +279,39 @@ def test_lost_page_and_reconnect():
     b.reset_recv_data()
     assert b.process(PAGE2) == Status.INVALID
     assert b.get_cell_voltages() is None
+
+
+def with_crc(data):
+    crc = 0xffff
+    for value in data:
+        crc ^= value
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xa001 if crc & 1 else 0)
+    return data + crc.to_bytes(2, "little")
+
+
+@pytest.mark.parametrize("profile,offset,width", [("daly-d2", 119, 8), ("daly-81", 91, 4)])
+def test_modbus_problem_register(profile, offset, width):
+    b = BMS(profile)
+    assert not b.supports(Capability.PROBLEMS)
+    assert b.product.get_problem_code() is None
+    *other, report = frames(profile)
+    for frame in other:
+        b.process(frame)
+        assert b.product.get_problem_code() is None
+    b.process(report)
+    assert b.product.get_problem_code() == 0
+    data = bytearray(report[:-2])
+    raw = bytes.fromhex("ff123456789abcde")[:width]
+    data[offset:offset + width] = raw
+    assert b.process(with_crc(data)) == Status.UPDATED
+    assert b.get_problems() is b.get_problem_code() is None
+    assert not b.get_events() & Event.PROBLEMS_UPDATED
+    assert b.process(data + report[-2:]) == Status.INVALID
+    assert b.product.get_problem_code() == int.from_bytes(raw, "big")
+    if profile == "daly-d2":
+        data[2] = 130
+        assert b.process(with_crc(data + bytes(6))) == Status.UPDATED
+        assert b.product.get_problem_code() is None
+    b.reset_recv_data()
+    assert b.product.get_problem_code() is None

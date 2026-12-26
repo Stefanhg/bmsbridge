@@ -8,7 +8,7 @@ from test_captures import expected_values, replay
 class TestCaptureRunner(unittest.TestCase):
     def test_cells(self):
         values = list(expected_values({"cell_voltage": 0.001},
-                                      {"cell_voltage": [3250, 3500, 3250]}))
+                                      {"cell_voltage": [3250, 3500, 3250]}, statistics=True))
         self.assertEqual(values[:3], [("cell_voltage", (0,), 3.25),
                                       ("cell_voltage", (1,), 3.5),
                                       ("cell_voltage", (2,), 3.25)])

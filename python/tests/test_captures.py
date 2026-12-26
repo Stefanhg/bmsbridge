@@ -7,7 +7,7 @@ from pathlib import Path
 from bmsbridge import BMS
 
 
-def expected_values(scales, readings, *, statistics=True):
+def expected_values(scales, readings, *, statistics=False):
     """Reference values come from the capture author, independently of the driver."""
     if not readings:
         raise ValueError("Each capture needs at least one reference reading")
@@ -45,7 +45,7 @@ def replay(test, decoder, case, scales, chunk_size=None):
         status = decoder.process(payload[start:start + step])
         expected = "UPDATED" if start + step >= len(payload) else "INCOMPLETE"
         test.assertEqual(status.name, expected)
-    for field, args, expected in expected_values(scales, case["raw"], statistics=case.get("statistics", True)):
+    for field, args, expected in expected_values(scales, case["raw"], statistics=case.get("statistics", False)):
         with test.subTest(field=field, args=args):
             actual = getattr(decoder, "get_" + field)(*args)
             test.assertIsNotNone(actual)

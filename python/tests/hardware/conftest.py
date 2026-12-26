@@ -17,7 +17,7 @@ def hardware_target(pytestconfig):
     target = load_target(path)
     if target.protocol != "BLE":
         pytest.skip(f"No hardware adapter for {target.protocol}")
-    if target.bms.device.id not in BLE_ADAPTERS:
+    if target.bms.device.protocol not in BLE_ADAPTERS:
         pytest.skip(f"No BLE adapter for {target.bms.device.model}")
     return target
 

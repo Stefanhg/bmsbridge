@@ -27,8 +27,7 @@
           3235,
           3284
         ]
-      },
-      "statistics": false
+      }
     },
     {
       "name": "aiobmsble_capacity",
@@ -36,8 +35,7 @@
       "raw": {
         "capacity_remaining": 201,
         "cycle_count": 0
-      },
-      "statistics": false
+      }
     }
   ]
 }

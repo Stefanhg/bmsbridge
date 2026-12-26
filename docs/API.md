@@ -1,8 +1,7 @@
 # BMSBridge API
 
 The [JK02_32S](protocols/JK.md) and [Daly](protocols/Daly.md)
-decoders share this API. Check capabilities before accessing optional fields. The standalone balancer profile
-is metadata only and reports `UNSUPPORTED_PROTOCOL` on processing.
+decoders share this API. Check capabilities before accessing optional fields.
 See [Architecture](ARCHITECTURE.md) for implementation details.
 
 ## How the libraries work
@@ -173,7 +172,7 @@ frames while retaining the selected profile and local A5 addressing.
 ## Device selection
 
 Use `list_bms(category="bms")` for a BMS configuration menu. Without filters
-`list_bms()` also includes standalone balancers. Optional filters include
+`list_bms()` returns all enabled profiles with a decoder. Optional filters include
 `manufacturer`, `category`, `model` (case-insensitive exact matches) and
 `hardware_tested=True` (verified profiles only). `list_bms_manufacturer("JK")`
 is shorthand for `list_bms(manufacturer="JK")`.
@@ -189,12 +188,19 @@ for device_id, label in choices.items():
 # Restore the saved ID, or use a constant for a fixed product.
 bms = BMS("jk-bd6a32s15p")
 print(bms.device.model)
+print(bms.device.protocol)  # jk02_32s
 ```
 
 `BMS(device)` also accepts an entry returned by `list_bms()`. Only its ID
 selects the profile. IDs are case-sensitive and stable across list reorderings.
 Handle empty lists in the application. Unknown or disabled IDs raise
 `ValueError` in Python and return false from `bms_init` in C.
+
+`device.protocol` is the stable key for the selected wire format, such as
+`jk02_32s` or `daly_a5`. Multiple models can share this key. It describes the
+decoder selected by the application. The application still chooses the transport
+and is responsible for matching the actual firmware. C exposes the same string
+as `device->protocol_key` alongside the numeric `device->protocol`.
 
 In C iterate from zero to `bms_device_count() - 1` using `bms_device_at(i)`.
 Save the selected entry's `id`. A fixed product can skip enumeration entirely.
@@ -224,14 +230,79 @@ bool example(void) {
 Both interfaces accept flags joined with `|`. All requested features must
 be declared. An empty request returns false. The flags are
 `PACK_VOLTAGE`, `CURRENT`, `SOC`, `CELL_VOLTAGES`, `TEMPERATURES`, `POWER`,
-`SOH`, `CAPACITY`, `CAPACITY_REMAINING`, `CYCLE_COUNT` and `DEVICE_INFO`.
+`SOH`, `CAPACITY`, `CAPACITY_REMAINING`, `CYCLE_COUNT`, `DEVICE_INFO` and `PROBLEMS`.
 C names use the prefix `BMS_CAP_`. Keep bit assignments stable across releases.
+
+## Device problems
+
+Both JK02 profiles support `Capability.PROBLEMS`. A valid status frame can
+report device problems while `get_last_error()` remains `Error.NONE`.
+The latter describes decoding errors.
+
+| Python | C | Value when the report is clear |
+| --- | --- | --- |
+| `get_problem_count()` | `bms_get_problem_count(&bms, &count)` | 0 |
+| `get_problem(i)` | `bms_get_problem(&bms, i, &problem)` | No valid index |
+| `get_problems()` | Iterate from zero to count − 1 | `[]` |
+| `has_problem(kind)` | `bms_has_problem(&bms, kind, &active)` | False in the output value |
+| `get_problem_severity()` | `bms_get_problem_severity(&bms, &severity)` | `Severity.OK` |
+| `get_problem_code()` | `bms_get_problem_code(&bms, &code)` | 0 |
+
+Before the first report, after `reset_recv_data()` or on an unsupported
+profile, Python returns `None` and C returns `false` without changing the
+output. An invalid index behaves the same way. Partial, rejected and
+unrelated frames preserve the latest valid report.
+
+```python
+from bmsbridge import BMS, Event
+
+bms = BMS("jk-bd6a32s15p")
+
+def on_payload(payload):
+    bms.process(payload)
+    if bms.get_events() & Event.PROBLEMS_UPDATED:
+        for problem in bms.get_problems():
+            print(problem.type.name, problem.severity.name)
+```
+
+```c
+/* After bms_process(), handle changes since the first valid report. */
+if (bms_get_events(&bms) & BMS_EVENT_PROBLEMS_CHANGED) {
+    uint8_t count;
+    bms_problem_t problem;
+    if (bms_get_problem_count(&bms, &count)) {
+        for (size_t i = 0; i < count; ++i) {
+            if (bms_get_problem(&bms, i, &problem)) {
+                /* Use problem.type and problem.severity here. */
+            }
+        }
+    }
+}
+```
+
+Every valid report sets `PROBLEMS_UPDATED` and marks `PROBLEMS` in
+`was_updated()`. The first establishes a baseline. Each subsequent change
+in the raw mask also sets `PROBLEMS_CHANGED`, including a return to zero.
+Within a single call, flags accumulate across frames and getters return
+the last report. A change and reversal can therefore set the change flag.
+
+Each set bit produces one entry in ascending bit order. Categories can
+repeat. Unmapped bits produce `UNKNOWN` with `WARNING` severity. Keep the
+raw code to distinguish bits. The highest severity wins, ordered from
+`OK` through `INFO`, `WARNING`, `PROTECTION` and `FAULT`. These are library
+classifications. They do not determine whether an output is enabled.
 
 ## Product-specific APIs
 
 Use `bms.product` for operations that only make sense on a particular
-profile. It returns an extension for Daly A5 and `None` for the other
-current profiles. All state belongs to the same decoder instance.
+profile. JK02 returns `None`. All state belongs to the same decoder instance.
+
+Daly D2 and 81 expose `bms.product.get_problem_code()` through
+[`bms_daly_modbus_get_problem_code`](../c_library/include/bms_daly_modbus.h).
+Only [known register layouts](protocols/Daly.md#raw-problem-register) return
+a value. These profiles have no common problem mapping or problem events.
+
+Daly A5 exposes local addressing and the mode code.
 
 ```python
 from bmsbridge import BMS, Request
@@ -366,7 +437,8 @@ call. Both getters are read-only and can be called repeatedly.
 Message types are `NONE`, `STATUS`, `SETTINGS` and
 `DEVICE_INFO`. Daly also uses `COUNTS`, `CAPACITY`, `CELL_VOLTAGES` and
 `TEMPERATURES`. C uses `BMS_MESSAGE_*`. Event flags include
-`MEASUREMENTS_UPDATED`, `DEVICE_INFO_UPDATED` and `SETTINGS_UPDATED`.
+`MEASUREMENTS_UPDATED`, `DEVICE_INFO_UPDATED`, `SETTINGS_UPDATED`,
+`PROBLEMS_UPDATED` and `PROBLEMS_CHANGED`.
 C uses `BMS_EVENT_*`.
 
 ```python
@@ -391,7 +463,7 @@ Flags preserve neither order nor counts.
 | Methods | Meaning |
 | --- | --- |
 | `get_request(request)` | Build request bytes for the caller to transmit. |
-| `has_data()` | Whether a valid measurement has been received since initialization or reset. |
+| `has_data()` | Whether a measurement is currently cached. Device identity, settings, counts and empty probe lists alone return false. |
 | `get_voltage()`, `get_current()`, `get_power()` | Pack voltage in V, signed current in A and reported power magnitude in W. |
 | `get_cycle_count()` | Unsigned cycle count on JK02 status, Daly D2 status and Daly 81 capacity. Unavailable on A5. |
 | `get_soc()`, `get_soh()` | State of charge and health in percent. |
@@ -400,8 +472,15 @@ Flags preserve neither order nor counts.
 For Daly, `Request.STATUS` builds an 8-byte Modbus read or 13-byte A5 query.
 See the [polling table](protocols/Daly.md) for additional requests.
 For JK, `Request.DEVICE_INFO` and `Request.START_STREAM` return 20 bytes.
-Python raises `ValueError` on request failure. In C supply a buffer and
-length pointer to `bms_get_request` and check for `BMS_ERROR_NONE`.
+Python sizes its request buffer with `bms_get_max_request_size()` and raises
+`ValueError` on request failure. In C, `uint8_t buffer[BMS_MAX_REQUEST_SIZE]`
+fits every supported request. Pass its size and a length pointer to
+`bms_get_request`. Only send the reported length after `BMS_ERROR_NONE`.
+
+With a null instance, C measurement getters return false, pointer getters
+return NULL and counters, event flags and array lengths return zero.
+The last message and error default to `BMS_MESSAGE_NONE` and `BMS_ERROR_NONE`.
+Processing a null instance returns `BMS_STATUS_INVALID`.
 
 C numeric getters return a boolean and write to the output pointer only
 on success. Invalid indices return false in C and `None` in Python.

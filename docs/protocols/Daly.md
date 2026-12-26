@@ -96,3 +96,12 @@ come from [BatMON](https://github.com/fl4p/batmon-ha),
 `bmslib/test/data/daly_uart_fixtures.py`, under the
 [included MIT license](../../python/tests/captures/LICENSE.batmon).
 Cell and probe pages are synthetic. No physical device has been verified.
+
+## Raw problem register
+
+Offsets start after the three-byte Modbus response header. D2 reports a
+big-endian 64-bit code at payload offset 116 in its 62-register status
+reply. A valid 65-register D2 reply clears availability because its layout
+is unverified. The 81 profile reports a big-endian 32-bit code at offset 88
+in its 62-register capacity reply. Its ordinary status reply leaves that
+code unchanged. See the [aiobmsble register definitions](https://github.com/patman15/aiobmsble/blob/4810c260021fe582ce07bf35c7751e7034ad279f/aiobmsble/bms/daly_bms.py#L66-L110).
