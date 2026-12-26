@@ -98,7 +98,7 @@ add_subdirectory(bmsbridge)
 target_link_libraries(my_app PRIVATE bmsbridge::bmsbridge)
 ```
 
-PlatformIO consumers can use `lib_deps = bmsbridge=symlink://path/to/bmsbridge`
+PlatformIO consumers can use `lib_deps = symlink://path/to/bmsbridge`
 with a local checkout. See the [C and C++ consumer examples](c_library/tests/consumers/).
 Verify both build systems from the repository root with:
 
