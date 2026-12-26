@@ -11,6 +11,16 @@ I needed, but integrating them meant bringing along much more of the application
 than I wanted. The goal here is a small library you can use in your own application,
 from an embedded C program to a Python dashboard.
 
+```mermaid
+flowchart LR
+    Device["BMS hardware"] <--> Transport["Your application's transport<br/>BLE, UART, RS485, …"]
+    Transport -->|Incoming bytes| Decoder
+    subgraph Bridge["bmsbridge"]
+        Decoder["Protocol decoders<br/>JK02, Daly"] --> API["Common C and Python API<br/>Measurements and events"]
+    end
+    Decoder -.->|Optional request bytes| Transport
+```
+
 Choose a model, pass incoming bytes to `process()`, then read the measurements
 you need. Each instance keeps its own partial frames and latest valid readings.
 The Python wrapper calls the same C decoder through `ctypes`.
